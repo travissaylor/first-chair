@@ -131,12 +131,15 @@ export class Hill {
   /** The price a kind of person would call fair on a day like this. */
   fair(k: Kind, day: number, wx: Wx): number {
     const e = eventOn(day).id, sky = { clear: 1.1, cloud: 1, snow: 1, storm: k === 'powder' ? 1.35 : 0.72, wind: 0.86, cold: 0.92, fog: 0.8, thaw: 0.78 }[wx.sky], ev = e === 'crush' ? 1.28 : e === 'open' ? 0.9 : e === 'parade' || e === 'race' ? 1.12 : e === 'slush' ? 0.9 : 1;
-    return (3 + 5.6 * this.offer(k) + 1.5 * this.comforts(k)) * KIND[k].purse * sky * ev * (weekend(day) ? 1.1 : 1) * (0.45 + 0.55 * this.report(k, wx)) * this.mods.fare;
+    return (3 + 3.5 * this.offer(k) + 1.25 * this.comforts(k)) * KIND[k].purse * sky * ev * (weekend(day) ? 1.1 : 1) * (0.45 + 0.55 * this.report(k, wx)) * this.mods.fare;
   }
   /** One number for the price dial: what most of the likely crowd would call fair. */
   fairAll(day: number, wx: Wx): number { let v = 0, w = 0; const m = this.crowdMix(); KINDS.forEach((k, i) => { if (m[i] > 0) { v += this.fair(k, day, wx) * m[i]; w += m[i]; } }); return Math.max(3, w ? v / w : 6); }
   /** Who the hill appeals to right now, as shares. */
   crowdMix(): number[] { const base = { learner: 1.25, family: 1.15, cruiser: 0.8, racer: 0.5, powder: 0.45, park: 0.5, veteran: 0.4, sightseer: 0.55 }; return KINDS.map((k) => { const o = this.offer(k); return base[k] * (o < 0.25 ? 0 : clamp(o / 1.6, 0.15, 1.6)); }); }
+
+  /** About how many people the lifts can carry in a day without long queues. */
+  room(): number { let n = 0; for (const l of this.s.lifts) { if (!l.open || !this.net.usable(l)) continue; const L = LIFTS[l.kind], len = this.net.lift.get(l.id)!.len, lap = len / (L.speed * this.mods.speed) + (len * 1.15) / 84 + 5; n += ((52 * L.seats * this.mods.queue) / L.gap) * Math.min(1, lap / 46); } return n; }
 
   // ---- The night ----
 
