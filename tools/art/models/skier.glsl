@@ -9,14 +9,14 @@
 vec3 gW=vec3(0.);
 float ski(vec3 p){p.y-=.12*max(0.,p.z-6.6)*max(0.,p.z-6.6);return rbox(p,vec3(.78,.3,9.),.28);}
 vec2 map(vec3 p){
-  int v=int(uVar+.5); vec2 r=vec2(1e3,0.); bool board=uC>.5; float kid=uD; p/=mix(1.,.76,kid);
-  float hip=7.2,sh=12.6,crouch=0.,lean=uA; vec3 hl=vec3(3.9,9.,3.2),hr=vec3(-3.9,9.,3.2),fl=vec3(1.7,.9,0.),fr=vec3(-1.7,.9,0.); vec3 torso=vec3(0.,0.,.6); float yl=0.,yr=0.,edge=0.; bool poles=!board,skis=!board; vec3 pl=vec3(5.,2.,-5.5),pr=vec3(-5.,2.,-5.5); float roll=0.,pit=0.;
+  int v=int(uVar+.5); vec2 r=vec2(1e3,0.); bool board=uC>.5;bool plain_=uC>1.5; float kid=uD; p/=mix(1.,.76,kid);
+  float hip=7.2,sh=12.6,crouch=0.,lean=uA; vec3 hl=vec3(3.9,9.,3.2),hr=vec3(-3.9,9.,3.2),fl=vec3(1.7,.9,0.),fr=vec3(-1.7,.9,0.); vec3 torso=vec3(0.,0.,.6); float yl=0.,yr=0.,edge=0.; bool poles=!board,skis=!board;if(plain_){poles=false;skis=false;} vec3 pl=vec3(5.,2.,-5.5),pr=vec3(-5.,2.,-5.5); float roll=0.,pit=0.;
   if(v==0){hip=6.4;sh=11.6;torso.z=1.2;}
   if(v==1){hip=5.7;sh=10.7;torso=vec3(-lean*1.6,0.,1.3);roll=lean*.42;edge=lean*.5;hl=vec3(4.6,8.4-lean*1.6,3.);hr=vec3(-4.6,8.4+lean*1.6,3.);fl.z=lean*1.1;fr.z=-lean*1.1;}
   if(v==2){hip=6.;sh=11.;yl=.38;yr=-.38;fl=vec3(2.7,.9,-1.2);fr=vec3(-2.7,.9,-1.2);hl=vec3(5.4,8.2,2.6);hr=vec3(-5.4,8.2,2.6);pl=vec3(8.,4.,-3.);pr=vec3(-8.,4.,-3.);torso.z=1.;}
   if(v==3){hip=5.2;sh=7.8;torso.z=4.;hl=vec3(1.6,7.,7.4);hr=vec3(-1.6,7.,7.4);pl=vec3(3.6,6.4,-5.);pr=vec3(-3.6,6.4,-5.);}
   if(v==5){hl=vec3(4.4,7.6,1.2);hr=vec3(-4.4,7.6,1.2);pl=vec3(5.,0.,1.4);pr=vec3(-5.,0.,1.4);}
-  if(v==6||v==7){float s=v==6?1.:-1.;fl=vec3(1.5,.9+max(0.,-s)*.9,2.*s);fr=vec3(-1.5,.9+max(0.,s)*.9,-2.*s);skis=false;hl=vec3(3.4,12.,2.4);hr=vec3(-3.8,7.6,-1.8*s);poles=false;}
+  if(v==6||v==7){float s=v==6?1.:-1.;fl=vec3(1.5,.9+max(0.,-s)*.9,2.*s);fr=vec3(-1.5,.9+max(0.,s)*.9,-2.*s);skis=false;hl=vec3(3.4,12.,2.4);hr=vec3(-3.8,7.6,-1.8*s);if(uC>1.5)hl=vec3(3.8,7.6,1.8*s);poles=false;}
   if(v==8){hip=7.6;sh=13.;hl=vec3(5.4,19.,.6);hr=vec3(-5.4,19.,.6);pl=vec3(8.4,24.,-1.);pr=vec3(-8.4,24.,-1.);edge=.0;}
   if(v==9){hip=6.4;sh=11.8;torso.z=-.6;hl=vec3(1.1,9.6,5.);hr=vec3(-1.1,9.6,5.);poles=false;}
   if(v==10){hip=6.;sh=11.6;fl=vec3(1.7,1.2,5.2);fr=vec3(-1.7,1.2,5.2);torso.z=-.3;hl=vec3(2.8,7.4,3.4);hr=vec3(-2.8,7.4,3.4);poles=false;}
@@ -25,9 +25,9 @@ vec2 map(vec3 p){
     if(v==1){pit=lean*.42;}
     vec3 b=p;b.xy=rot(-lean*.45*(v==1?1.:0.))*b.xy;b.y-=.5;b.y-=.02*pow(max(0.,abs(b.z)-5.),2.);add(r,rbox(b,vec3(2.1,.36,9.2),.34),6.);
     q.yz=rot(-pit)*q.yz;p=q;}
-  else if(board){vec3 b=p;if(v==5||v==9||v==8){b.y-=.5;add(r,rbox(b,vec3(2.1,.36,9.2),.34),6.);fl=vec3(1.,1.,2.4);fr=vec3(-1.,1.,-2.4);}if(v==10||v==4){b-=vec3(0.,.4,v==10?5.2:0.);if(v==10)b.xz=b.zx;add(r,rbox(b,vec3(2.1,.36,8.),.34),6.);}}
+  else if(board&&!plain_){vec3 b=p;if(v==5||v==9||v==8){b.y-=.5;add(r,rbox(b,vec3(2.1,.36,9.2),.34),6.);fl=vec3(1.,1.,2.4);fr=vec3(-1.,1.,-2.4);}if(v==10||v==4){b-=vec3(0.,.4,v==10?5.2:0.);if(v==10)b.xz=b.zx;add(r,rbox(b,vec3(2.1,.36,8.),.34),6.);}}
   if(skis){for(int i=0;i<2;i++){vec3 q=p-(i==0?vec3(fl.x,fl.y-.55,fl.z):vec3(fr.x,fr.y-.55,fr.z));q.xz=rot(i==0?yl:yr)*q.xz;q.xy=rot(-edge)*q.xy;add(r,ski(q),1.);}}
-  if(v==6||v==7){vec3 q=p-vec3(3.2,15.,.5);q.yz=rot(-.42)*q.yz;q.xy=rot(.12)*q.xy;if(board)add(r,rbox(p-vec3(-4.6,8.6,0.),vec3(.4,2.2,8.5),.36),6.);else{add(r,rbox(q-vec3(0,-.3,0),vec3(.7,.3,9.5),.28),1.);add(r,rbox(q-vec3(0,.45,.2),vec3(.7,.3,9.5),.28),1.);}}
+  if((v==6||v==7)&&!plain_){vec3 q=p-vec3(3.2,15.,.5);q.yz=rot(-.42)*q.yz;q.xy=rot(.12)*q.xy;if(board)add(r,rbox(p-vec3(-4.6,8.6,0.),vec3(.4,2.2,8.5),.36),6.);else{add(r,rbox(q-vec3(0,-.3,0),vec3(.7,.3,9.5),.28),1.);add(r,rbox(q-vec3(0,.45,.2),vec3(.7,.3,9.5),.28),1.);}}
   vec3 o=vec3(0.,1.,0.); p-=o;p.xy=rot(-roll)*p.xy;p+=o;
   vec3 H=vec3(torso.x*.5,hip,torso.z*.0-.2),S=vec3(torso.x,sh,torso.z);
   if(v==10)H.z=-1.;

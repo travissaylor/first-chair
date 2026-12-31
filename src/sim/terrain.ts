@@ -32,9 +32,9 @@ export interface Tree { x: number; y: number; h: number; size: number; kind: num
 export class Terrain {
   readonly len: number; readonly high: number; readonly cols: number; readonly rows: number; readonly x0 = -SIDE; readonly h: Float32Array;
   /** Plan y where each part starts, from the bottom up. `edge[0]` is the foot of the first part. */
-  readonly edge: number[] = []; readonly trees: Tree[] = [];
+  readonly edge: number[] = []; readonly trees: Tree[] = []; readonly wob: number;
   constructor(readonly shape: Shape) {
-    const s = shape; let y = s.base; const starts: number[] = [];
+    const s = shape; this.wob = s.seed % 6; let y = s.base; const starts: number[] = [];
     for (const p of s.parts) { starts.push(y); y += p.len; }
     this.len = y; for (const p of starts) this.edge.push(this.len - p); this.edge.push(0);
     this.cols = Math.round((W + 2 * SIDE) / CELL) + 1; this.rows = Math.round((this.len + FRONT) / CELL) + 1;
@@ -94,7 +94,7 @@ export class Terrain {
     return (lo + hi) / 2;
   }
   /** Which part of the mountain a point is in, counting from 0 at the bottom. The village counts as part 0. */
-  part(x: number, y: number): number { const w = y + 34 * Math.sin(x / 130 + this.shape.seed) + 20 * Math.sin(x / 57); for (let k = this.shape.parts.length - 1; k > 0; k--) if (w < this.edge[k]) return k; return 0; }
+  part(x: number, y: number): number { const w = y + 34 * Math.sin(x / 130 + this.wob) + 20 * Math.sin(x / 57); for (let k = this.shape.parts.length - 1; k > 0; k--) if (w < this.edge[k]) return k; return 0; }
   /** How much sun the ground gets, from -1 in the shade to 1. The sun crosses the sky from left to right, a little toward the viewer. */
   sunny(x: number, y: number): number { const [gx, gy] = this.grad(x, y), n = Math.hypot(gx, gy, 1); return clamp((gx * 0.7 - 0.45 * gy) / n * -1.6 + this.shape.sun * 0.6 - 0.2 + 0.35 * noise(x / 260, y / 330, this.shape.seed + 71), -1, 1); }
   private plant(): void {

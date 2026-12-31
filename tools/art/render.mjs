@@ -29,7 +29,7 @@ if (todo.length) {
       };
     });
     for (let g; (g = queue.shift()); ) {
-      const c0 = g[0], fix = (s) => s.replace('int v=int(uVar+.5)', `const int v=${c0.u.uVar ?? 0}`).replace('bool board=uC>.5', `const bool board=${(c0.u.uC ?? 0) > 0.5}`), t = Date.now();
+      const c0 = g[0], fix = (s) => s.replaceAll('int v=int(uVar+.5)', `const int v=${c0.u.uVar ?? 0}`).replace('bool board=uC>.5', `const bool board=${(c0.u.uC ?? 0) > 0.5}`), t = Date.now();
       try { await page.evaluate((s) => setup(s), fix(lib + src[c0.model] + main)); } catch (e) { console.error(c0.name, e.message.slice(0, 1200)); process.exitCode = 1; continue; }
       for (const c of g) {
         const w = c.w * SS, h = c.h * SS, [a, b] = (await page.evaluate(([u, bx, w, h]) => shot(u, bx, w, h), [c.u, c.box, w, h])).map((s) => Buffer.from(s, 'base64'));
@@ -44,7 +44,7 @@ if (todo.length) {
   await browser.close();
 }
 // --only=<pattern> renders just those cells and lays them out on snow in art-preview/try.png, larger than life.
-if (only) { const cs = CELLS.filter((c) => new RegExp(only).test(c.name)), Z = 2, w = Math.max(...cs.map((c) => c.w)) * Z, h = Math.max(...cs.map((c) => c.h)) * Z, n = Math.min(cs.length, Math.max(1, Math.floor(1800 / w))); await sharp({ create: { width: n * w, height: Math.ceil(cs.length / n) * h, channels: 3, background: '#c9d8ee' } }).composite(await Promise.all(cs.map(async (c, i) => ({ input: await sharp(c.file('c').pathname.slice(1)).resize(c.w * Z, c.h * Z).png().toBuffer(), left: (i % n) * w, top: Math.floor(i / n) * h })))).png().toFile(new URL('../../art-preview/try.png', here).pathname.slice(1)); console.log(`${cs.length} cells in try.png`); process.exit(); }
+if (only) { const cs = CELLS.filter((c) => new RegExp(only).test(c.name) && existsSync(c.file('n'))), Z = 1.5, put = []; let x = 0, y = 0, row = 0; for (const c of cs) { const w = Math.round(c.w * Z), h = Math.round(c.h * Z); if (x + w > 1500) { x = 0; y += row + 8; row = 0; } put.push({ input: await sharp(c.file('c').pathname.slice(1)).resize(w, h).png().toBuffer(), left: x, top: y }); x += w + 8; row = Math.max(row, h); } await sharp({ create: { width: 1500, height: y + row, channels: 3, background: '#c9d8ee' } }).composite(put).png().toFile(new URL('../../art-preview/try.png', here).pathname.slice(1)); console.log(`${cs.length} cells in try.png`); process.exit(); }
 // Pack each sheet in shelves, tallest first, and spread the edge normals outward so filtering never pulls in the background.
 const PAD = 6, SIZE = 2048, atlas = {};
 await Promise.all(Object.keys(SHEETS).map(async (sheet) => {

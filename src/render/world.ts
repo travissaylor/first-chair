@@ -12,7 +12,8 @@ vec3 bare(vec2 p,float s,float n1,float n2){
   float fl=step(.88,h)*smoothstep(.17,.1,length(o*vec2(1.,1.5)))*smoothstep(.45,.6,n1)*uGround.w; vec3 fc=h>.96?vec3(.98,.82,.34):h>.92?vec3(.95,.95,.98):vec3(.82,.52,.75);
   return mix(mix(fall,green,uGround.w)*(.84+.34*s),fc,fl);
 }
-vec3 lamp(vec3 m){ return m/(1.+dot(m,vec3(.55)))*.8; }
+// Lamplight pools warm on the snow instead of only making it brighter.
+vec3 glowOn(vec3 c,vec3 m,float l){ float a=1.-exp(-m.r*2.5); float cool=smoothstep(.6,.95,m.b/max(.02,m.r)); vec3 t=mix(vec3(1.02,.50,.24),vec3(1.05,.90,.66),smoothstep(.15,.9,a)); t=mix(t,vec3(.95,.97,1.),cool*.7); return mix(c,t*(.80+.24*l)+c*.08,a*.88); }
 float shadeAt(vec2 uv,vec3 sun,float s){
   vec4 hz=texture(uHoriz,uv); float side=smoothstep(-.35,.35,sun.x), h=mix(hz.r,hz.g,side);
   return smoothstep(-.07,.09,h-sun.z+(s-.5)*.1);
@@ -44,7 +45,7 @@ void main(){
   // Sparkle: a few crystals catch the sun, at any zoom.
   float z=exp2(floor(log2(uRes.z*3.2))); vec2 g=p/z; float tw=hash(floor(g)); vec2 gf=fract(g)-.5;
   float gl=step(.986,tw)*smoothstep(.36,.05,length(gf))*pow(.5+.5*sin(uTime*(1.2+tw*2.)+tw*900.),6.); c+=gl*l*snow*(1.-uGloom)*uLight*.75;
-  c+=lamp(mask.gba)*(.3+.7*snow)*(.55+.45*n.z);
+  c=mix(c,glowOn(c,mask.gba,l),.35+.65*snow);
   if(uSlopes>0.){ // while drawing, the ground says how steep it is
     float g3=texture(uNorm,uv).a*1.6; vec3 k=g3<.27?vec3(.18,.62,.36):g3<.43?vec3(.16,.42,.82):g3<.66?vec3(.12,.12,.2):vec3(.62,.12,.16);
     float line=abs(fract(vP.z/22.)-.5); line=smoothstep(.5,.5-min(.5,uRes.z*.9*max(.08,steep)*1.6/22.*1.2),line); c=mix(c,k,uSlopes*(.2+.0*line)); c=mix(c,k*.8,uSlopes*(1.-line)*.3);
@@ -60,7 +61,7 @@ in vec3 vP; in vec2 vU; in vec4 vA,vB; uniform float uGhost; out vec4 o;
 void main(){
   vec2 p=vP.xy, uv=areaUv(p); float half_=vB.w*100., e=abs(vU.x), px=uRes.z;
   float n1=texture(uNoise,p*.0021).r,n2=texture(uNoise,p*.0093).g,n3=texture(uNoise,p*.031).b;
-  float edge=(1.-e)*half_; float a=smoothstep(0.,3.4,edge+(n2-.5)*7.-(1.-smoothstep(0.,14.,vU.y))*3.); if(a<.01) discard;
+  float edge=(1.-e)*half_; float a=smoothstep(0.,3.4,edge+(n2-.5)*7.); if(a<.01) discard;
   vec4 nt=texture(uNorm,uv), mask=texture(uMask,gl_FragCoord.xy/uRes.xy); float s=texture(uStroke,uv).r; s=clamp((s-.5)*1.1+.5,0.,1.);
   float depth=vA.x,groom=vA.y,bump=vA.z,fresh=vA.w,ice=vB.x,slush=vB.y;
   vec3 n=vec3(nt.xy*2.-1.,0.)*.8; float w=vU.x*half_, along=vU.y;
@@ -74,12 +75,12 @@ void main(){
   vec3 c=ramp(clamp(l+.05,0.,1.)); c=mix(c,c*vec3(1.02,1.02,1.01)+.012,groom);
   c=mix(c,mix(c,uShade*1.16,.42)+vec3(.0,.03,.05)*l,smoothstep(.35,.9,ice+(n2-.5)*.7)*.85);            // blue ice
   c=mix(c,c*vec3(.86,.87,.86)+vec3(.02,.015,0.),smoothstep(.3,.9,slush+(n3-.5)*.6)*.8);                     // wet slush
-  float berm=smoothstep(4.5,1.5,edge)*sign(vU.x)*sign(uSun.x); c=mix(c,berm>0.?uMid*.94:c*1.03,abs(berm)*.55*fresh+abs(berm)*.35);
+  float berm=smoothstep(5.5,1.,edge)*sign(vU.x)*sign(uSun.x); c=mix(c,berm>0.?mix(uShade,uMid,.55):min(vec3(1.),c*1.05+.02),abs(berm)*(.62+.2*fresh)); c=mix(c,mix(uShade,uMid,.75),smoothstep(3.2,0.,edge)*.30);
   vec2 tuv=vec2(p.x/${W}.,p.y/uLen.x), d=normalize(uSun.xy+1e-4)*vec2(1.3/${W}.,1.3/uLen.x); float ta=texture(uTracks,tuv).r,tb=texture(uTracks,tuv+d).r; c=mix(c,mix(uShade,uMid,.5),ta*.44); c+=(tb-ta)*.24*uLight*(1.-uGloom*.6);
   // Thin cover lets the ground through.
   float hole=smoothstep(.0,.16,depth+(n2-.5)*.34+(n3-.5)*.22-.10*(1.-e)); vec3 dirt=bare(p,s,n1,n2)*ramp(l); c=mix(dirt,c,hole);
   float z=exp2(floor(log2(px*3.2))); vec2 g=p/z; float tw=hash(floor(g)+9.), gl=step(.984,tw)*smoothstep(.36,.05,length(fract(g)-.5))*pow(.5+.5*sin(uTime*(1.2+tw*2.)+tw*900.),6.); c+=gl*l*hole*(1.-uGloom)*uLight*.8;
-  c+=lamp(mask.gba)*(.3+.7*hole)*(.55+.45*n.z);
+  c=mix(c,glowOn(c,mask.gba,l),.35+.65*hole);
   if(uSlopes>0.||vB.z>0.){ float k=floor(vB.z*8.+.5); vec3 kc=k<1.5?vec3(.13,.6,.33):k<2.5?vec3(.12,.4,.85):k<3.5?vec3(.1,.1,.17):vec3(.66,.1,.16); if(k>.5){ float rim=smoothstep(3.4,1.6,edge); c=mix(c,kc,max(rim*.75,.16)*max(uSlopes,step(4.5,k))); } }
   float up=1.-p.y/uLen.x; c=mix(c,mix(uSkyLow,uMid,.3),.16*up*(1.-uGloom*.3)+uGloom*.12*up);
   o=vec4(c*a,a);
@@ -152,7 +153,7 @@ export class World {
   }
   resize(w: number, h: number): void { const gl = this.gl, a = Math.ceil(w / 2), b = Math.ceil(h / 2); if (this.mask.w === a && this.mask.h === b) return; gl.deleteTexture(this.mask.t); gl.deleteFramebuffer(this.mask.f); this.mask = target(gl, a, b); }
   common(p: Prog, f: Frame): void {
-    const gl = this.gl, u = p.u, l = f.light; gl.useProgram(p.p); gl.uniform4fv(u.uCam, f.cam); gl.uniform2f(u.uLen, this.terrain.len, 0); gl.uniform3fv(u.uRes, f.res); gl.uniform1f(u.uTime, f.time); gl.uniform4f(u.uMist, f.mist, this.terrain.shape.seed % 1000, f.mist > 0 ? 1 : 0, 0);
+    const gl = this.gl, u = p.u, l = f.light; gl.useProgram(p.p); gl.uniform4fv(u.uCam, f.cam); gl.uniform2f(u.uLen, this.terrain.len, 0); gl.uniform3fv(u.uRes, f.res); gl.uniform1f(u.uTime, f.time); gl.uniform4f(u.uMist, f.mist, this.terrain.wob, f.mist > 0 ? 1 : 0, 0);
     gl.uniform3fv(u.uShade, l.shade); gl.uniform3fv(u.uMid, l.mid); gl.uniform3fv(u.uLight, l.light); gl.uniform3fv(u.uSun, l.sun); gl.uniform3fv(u.uSkyTop, l.top); gl.uniform3fv(u.uSkyLow, l.low); gl.uniform1f(u.uGloom, l.gloom); gl.uniform1f(u.uLamps, l.lamps);
     if (u.uGround) gl.uniform4fv(u.uGround, f.ground); if (u.uSlopes) gl.uniform1f(u.uSlopes, f.slopes); if (u.uNoise) { bind(gl, 0, this.noise); gl.uniform1i(u.uNoise, 0); }
     const put = (k: string, unit: number, t: WebGLTexture) => { if (u[k]) { bind(gl, unit, t); gl.uniform1i(u[k], unit); } };
@@ -169,11 +170,11 @@ export class World {
     const gl = this.gl, A = 7, S = 15; let nv = 0, ni = 0; for (const s of strips) { nv += s.pts.length * A; ni += Math.max(0, s.pts.length - 1) * (A - 1) * 6; }
     const v = new Float32Array(nv * S), ix = new Uint32Array(ni); let o = 0, k = 0, base = 0;
     for (const s of strips) {
-      let along = 0; const n = s.pts.length;
+      let along = 0, total = 0; const n = s.pts.length; for (let i = 1; i < n; i++) total += Math.hypot(s.pts[i][0] - s.pts[i - 1][0], s.pts[i][1] - s.pts[i - 1][1]);
       for (let i = 0; i < n; i++) {
         const [x, y] = s.pts[i], a = s.pts[Math.max(0, i - 1)], b = s.pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d; if (i) along += Math.hypot(x - s.pts[i - 1][0], y - s.pts[i - 1][1]);
-        const st = s.state(i), gr = s.grade(i) / 8;
-        for (let j = 0; j < A; j++) { const u = (j / (A - 1)) * 2 - 1, px = x + nx * u * s.half, py = y + ny * u * s.half; v[o] = px; v[o + 1] = py; v[o + 2] = this.terrain.at(px, py); v[o + 3] = u; v[o + 4] = along; for (let q = 0; q < 6; q++) v[o + 5 + q] = st[q]; v[o + 11] = gr; v[o + 12] = s.half / 100; o += S; }
+        const st = s.state(i), gr = s.grade(i) / 8, near = Math.min(along, total - along) / s.half, half = s.half * (near < 1 ? Math.max(0.12, Math.sqrt(1 - (1 - near) ** 2)) : 1);
+        for (let j = 0; j < A; j++) { const u = (j / (A - 1)) * 2 - 1, px = x + nx * u * half, py = y + ny * u * half; v[o] = px; v[o + 1] = py; v[o + 2] = this.terrain.at(px, py); v[o + 3] = u; v[o + 4] = along; for (let q = 0; q < 6; q++) v[o + 5 + q] = st[q]; v[o + 11] = gr; v[o + 12] = half / 100; o += S; }
         if (i < n - 1) for (let j = 0; j < A - 1; j++) { const q = base + i * A + j; ix[k++] = q; ix[k++] = q + 1; ix[k++] = q + A; ix[k++] = q + 1; ix[k++] = q + A + 1; ix[k++] = q + A; }
       }
       base += n * A;
