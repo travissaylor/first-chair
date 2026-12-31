@@ -2,6 +2,7 @@ import { BUILDS, EVENTS, KINDS, LIFTS, LIFT_KINDS, SEASON, WEEK, WEEKS, eventOn,
 import { Day, OPEN, type Input } from './day.ts';
 import { FEATS } from './feats.ts';
 import { Hill, money } from './hill.ts';
+import { nextFind } from './finds.ts';
 import { LETTER, LETTERS, type Fx } from './letters.ts';
 import { HOME } from './peaks.ts';
 import { CREW, CREW_BY, REG, REGULARS, ROLES, rankOf, type Role } from './people.ts';
@@ -19,7 +20,7 @@ export interface Save {
   flags: Record<string, number>; sum: Totals; feats: Record<string, number>; crew: string[]; crewDays: Record<string, number>; reg: Record<string, RegState>;
   task: Task | null; tasksDone: number; range: { open: boolean; n: number; offers: Offer[]; peaks: Offer[]; perks: Record<string, number>; choose: string[] }; live: { inputs: Input[]; t: number } | null; paint: number[]; tips: string[]; seen: Record<string, number>; report: Report | null; letter: string; letters: Record<string, number>; spells: { fx: Fx; until: number; from: string }[];
 }
-export interface News { kind: 'level' | 'part' | 'beat' | 'meet' | 'feat' | 'task' | 'season' | 'bank' | 'peak' | 'race'; title: string; text: string; icon: string; who?: string; gift?: string; id?: string }
+export interface News { kind: 'find' | 'star' | 'level' | 'part' | 'beat' | 'meet' | 'feat' | 'task' | 'season' | 'bank' | 'peak' | 'race'; title: string; text: string; icon: string; who?: string; gift?: string; id?: string }
 export interface Goal { tier: 'near' | 'mid' | 'dream'; icon: string; text: string; have: number; want: number; line?: string; who?: string; go?: string; day?: boolean }
 export interface Project { id: string; name: string; icon: string; line: string; mod: (m: Mods) => void }
 /** One big job each summer. They last as long as the mountain does. */
@@ -107,7 +108,7 @@ export class Game {
     top(F, 'joybest', r.guests >= 15 ? r.joy : 0); top(hf, 'joybest', r.guests >= 15 ? r.joy : 0); top(F, 'daybest', r.net); top(F, 'guestbest', r.guests); if (wx.sky === 'fog') add(F, 'fogdays'); if (this.night?.groomed) add(F, 'groomed', this.night.groomed); top(F, 'groomnight', this.night?.groomed ?? 0); if (this.night && this.night.made > 0) { add(hf, 'gunnights'); add(F, 'gunnights'); }
     if (!s.runs.some((x) => h.bare(x))) hf.nobare = (hf.nobare ?? 0) + 1; else hf.nobare = 0; if (wx.wind > 6) top(hf, 'windrides', r.rides); add(hf, 'freshfed', d.whys.fresh?.n ?? 0); if (wx.sky === 'clear') top(hf, 'clearday', r.net); if (r.guests >= 120 && r.queue < 8) hf.smoothboat = 1; if (this.topToBottom()) F.topbottom = 1;
     if (d.race?.over) { for (const o of [F, hf]) top(o, 'racebest', d.race.mark); if (h.opt('race') === 'cup') top(F, 'cupbest', d.race.mark); add(F, 'races'); } if (hf.paradeDay !== undefined) delete hf.paradeDay; const pm = d.log.find((l) => l.id === 'paradeover')?.v; if (pm) { add(F, 'parades'); top(F, 'paradeBest', pm); } if (eventOn(s.day).id === 'party') top(F, 'partybest', r.guests);
-    const cleared = d.log.filter((l) => l.id === 'cleared').length; if (cleared) add(F, 'cleared', cleared); if (r.guests >= 40 && r.falls === 0) F.nofalls = 1; top(F, 'mostfalls', r.falls); top(F, 'kinds', r.mix.filter((n) => n > 0).length); if (r.guests >= 100 && r.queue < 5) F.noqueue = 1; if (r.net > 0) add(F, 'streak'); else F.streak = 0; top(F, 'streakbest', F.streak); if (wx.sky === 'storm' && r.joy >= 58 && r.guests >= 20) add(F, 'stormjoy'); if (s.price <= 1 && r.guests >= 20) F.nearlyfree = 1; if (s.price > h.fairAll(s.day, wx) * 1.2 && r.joy >= 60) F.dearjoy = 1; if (!d.inputs.length) add(F, 'handsoff'); if (r.guests && !d.wx.snow && this.night?.made && r.joy > 60) add(F, 'gunjoy'); if (r.night) add(F, 'nights');
+    const cleared = d.log.filter((l) => l.id === 'cleared').length; if (cleared) add(F, 'cleared', cleared); if (r.guests >= 40 && r.falls === 0) F.nofalls = 1; top(F, 'mostfalls', r.falls); top(F, 'kinds', r.mix.filter((n) => n > 0).length); if (r.guests >= 160 && r.queue < 5) F.noqueue = 1; if (r.net > 0) add(F, 'streak'); else F.streak = 0; top(F, 'streakbest', F.streak); if (wx.sky === 'storm' && r.joy >= 58 && r.guests >= 20) add(F, 'stormjoy'); if (s.price <= 1 && r.guests >= 20) F.nearlyfree = 1; if (s.price > h.fairAll(s.day, wx) * 1.2 && r.joy >= 60) F.dearjoy = 1; if (!d.inputs.length) add(F, 'handsoff'); if (r.guests && !d.wx.snow && this.night?.made && r.joy > 60) add(F, 'gunjoy'); if (r.night) add(F, 'nights');
     const guess = hf.guess; if (guess !== undefined && h.has('pump')) { if ((guess > 5 && wx.snow > 5) || (guess <= 5 && wx.snow <= 5 && !!this.night?.made)) add(F, 'reads'); } delete hf.guess; for (const o of BUILDS.waffle.opts) { const k = `w${o.id}`; if (h.opt('waffle') === o.id) add(hf, k); else hf[k] = Math.max(0, (hf[k] ?? 0) - 1); }
     this.hearts(r); this.bank(r); r.tip = ''; const tip = tipFor(this, r, d); r.tip = tip.text; r.tipGo = tip.go; this.save.tips.push(tip.id); if (this.save.tips.length > 4) this.save.tips.shift();
     s.last = r; s.history.push({ g: r.guests, n: r.net, j: r.joy }); s.shut = []; for (const x of d.sk) if (x.regular && this.save.reg[x.regular]) this.save.reg[x.regular].came++;
@@ -129,7 +130,7 @@ export class Game {
   // ---- Everything that notices what you have done ----
 
   /** The post comes on evenings when nothing else has happened, and never twice in three days. */
-  private post(quiet: boolean): void { const S = this.save; if (S.letter || !quiet || S.days < 6 || S.days < (S.flags.lastPost ?? 0) + 3) return; const list = LETTERS.filter((l) => S.letters[l.id] === undefined && (!l.can || l.can(this))); if (!list.length) return; S.letter = new Rng(mix(S.seed, S.days, 83)).pick(list).id; S.flags.lastPost = S.days; }
+  private post(quiet: boolean): void { const S = this.save; if (S.letter || !quiet || S.days < 6 || S.days < (S.flags.lastPost ?? 0) + (this.hill.s.peak ? 2 : 3)) return; const list = LETTERS.filter((l) => S.letters[l.id] === undefined && (!l.can || l.can(this))); if (!list.length) return; S.letter = new Rng(mix(S.seed, S.days, 83)).pick(list).id; S.flags.lastPost = S.days; }
   /** What an answer is worth in money and hearts, before it is given. */
   worth(f: Fx): { cash: number; hearts: number } { const H = this.hill.s.history.slice(-4), n = Math.max(60, H.reduce((a, b) => a + b.n, 0) / Math.max(1, H.length)); return { cash: money(Math.abs(n * (f.cash ?? 0))) * Math.sign(f.cash ?? 0), hearts: Math.round((8 + this.hill.s.level * 1.7) * (f.hearts ?? 0)) }; }
   answer(yes: boolean): string { const S = this.save, l = LETTER[S.letter]; if (!l) return ''; const c = yes ? l.a : l.b, w = this.worth(c.fx), s = this.hill.s; s.cash = Math.max(0, s.cash + w.cash); s.hearts += w.hearts; if (c.fx.days) S.spells.push({ fx: c.fx, until: S.days + c.fx.days, from: l.id }); S.letters[l.id] = yes ? 1 : 2; S.letter = ''; S.flags.letters = (S.flags.letters ?? 0) + 1; this.applyWeek(); return c.then; }
@@ -137,6 +138,10 @@ export class Game {
   give(cash = 0, hearts = 0): void { const s = this.hill.s, k = 1 + (s.parts - 1) * 0.35; s.cash += Math.round(cash * (cash > 200 ? 1 : k)); s.hearts += hearts; }
   check(r: Report | null): void {
     const s = this.hill.s, m = this.part; if (s.parts <= this.hill.t.shape.parts.length && !this.partDone() && m.ask.every((a) => { const [x, y] = a.have(this); return x >= y; })) { s.done.push(`part${s.parts}`); s.cash += m.gift; const last = s.parts === this.hill.t.shape.parts.length, next = this.hill.t.shape.parts[s.parts]; this.news.push({ kind: 'part', title: last ? `${this.hill.t.shape.parts[s.parts - 1].name} is yours` : `${this.hill.t.shape.parts[s.parts - 1].name}, done`, text: m.done, icon: 'peak', gift: last ? `$${m.gift}` : `$${m.gift}, and the way to ${next.name}` }); if (last && !s.peak) this.openRange(); }
+    if (s.peak) {
+      this.stars().forEach((x, i) => { if (x.have < x.want || s.flags[`star${i}`]) return; s.flags[`star${i}`] = 1; const w = this.worth({ cash: 0.8, hearts: 0.8 }); s.cash += w.cash; s.hearts += w.hearts; this.news.push({ kind: 'star', title: 'A star', text: x.text, icon: 'star', gift: `$${w.cash} and ${w.hearts} hearts` }); });
+      const f = r ? nextFind(this) : null; if (f) { const w = this.worth(f); s.cash += w.cash; s.hearts += w.hearts; this.news.push({ kind: 'find', id: f.id, title: f.name, text: f.text, icon: 'eye', gift: [w.cash ? `$${w.cash}` : '', w.hearts ? `${w.hearts} hearts` : ''].filter(Boolean).join(' and ') }); }
+    }
     if (s.peak && !s.stars && this.stars().every((x) => x.have >= x.want)) { s.stars = 1; this.save.flags.peaks = (this.save.flags.peaks ?? 0) + 1; this.news.push({ kind: 'peak', title: `${s.name} is finished`, text: 'You have learned something here that you will use everywhere. Three more peaks have sent word.', icon: 'peak' }); this.chooseSoon(); this.save.range.offers = offers(this.save.seed, ++this.save.range.n, this.save.range.peaks.flatMap((p) => p.twists)); }
     if (r) this.regulars(r); this.feats(r);
   }

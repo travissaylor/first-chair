@@ -59,7 +59,7 @@ export class Hill {
     if (this.s.cash < cost) return { ...stop('Not enough money yet') }; return { ok: true, why: '', ...all };
   }
   quoteLift(kind: LiftKind, a: Pt, b: Pt): Quote & { len: number; rise: number } {
-    const k = LIFTS[kind], len = Math.hypot(a[0] - b[0], a[1] - b[1]), rise = this.t.at(...b) - this.t.at(...a), part = Math.max(this.t.part(...a), this.t.part(...b)), cost = kind === 'rope' && !this.s.lifts.length ? 0 : money((k.cost + k.per * len) * this.crowding(this.s.lifts.filter((l) => l.kind === kind).length, 1, 0.3) * this.mods.lift * this.mods.build), all = { len, rise, cost }, stop = (why: string) => ({ ok: false, why, ...all });
+    const k = LIFTS[kind], len = Math.hypot(a[0] - b[0], a[1] - b[1]), rise = this.t.at(...b) - this.t.at(...a), part = Math.max(this.t.part(...a), this.t.part(...b)), cost = kind === 'rope' && !this.s.lifts.length ? 0 : money((k.cost + k.per * len) * this.crowding(this.s.lifts.filter((l) => l.kind === kind).length, 1, 0.45) * this.mods.lift * this.mods.build), all = { len, rise, cost }, stop = (why: string) => ({ ok: false, why, ...all });
     if (!this.opened(...a) || !this.opened(...b)) return stop('That part is not open yet'); void part;
     if (a[0] < 30 || a[0] > W - 30 || b[0] < 30 || b[0] > W - 30) return stop('That is outside your land'); if (rise < 12) return stop('The top must be higher than the bottom'); if (len < k.min) return stop('Too short'); if (len > k.max) return stop(`Too far for a ${k.name.toLowerCase()}`);
     for (const l of this.s.lifts) if (Math.hypot(l.a[0] - a[0], l.a[1] - a[1]) < 26 || Math.hypot(l.b[0] - b[0], l.b[1] - b[1]) < 26) return stop('Too close to another lift');
@@ -122,7 +122,9 @@ export class Hill {
   /** What the hill offers a kind of person, before weather: a number that grows with every run, lift and comfort that suits them. */
   offer(k: Kind, sk?: number): number {
     const info = KIND[k], mid = sk ?? (info.skill[0] + info.skill[1]) / 2; if (k === 'sightseer') { const foot = this.s.lifts.filter((l) => LIFTS[l.kind].foot).length; return foot ? 2.2 + this.s.builds.filter((b) => b.y < this.net.baseY && (b.kind === 'lodge' || b.kind === 'view' || b.kind === 'waffle')).reduce((a, b) => a + b.level * 0.45 + this.view(b.x, b.y) * 0.8, 0) : 0; }
-    const v = this.s.runs.filter((r) => !this.net.loose.has(r.id) && r.open).map((r) => { const g = this.net.geo.get(r.id)!; return this.suits(g.hard, mid) * Math.pow(Math.min(1200, g.len) / 340, 0.55) * (r.park && k === 'park' ? 2 : 1); }).sort((a, b) => b - a); let s = 0; v.forEach((x, i) => { s += x * Math.pow(0.76, i); });
+    const v = this.s.runs.filter((r) => !this.net.loose.has(r.id) && r.open).map((r) => { const g = this.net.geo.get(r.id)!; return { x: this.suits(g.hard, mid) * Math.pow(Math.min(1200, g.len) / 340, 0.55) * (r.park && k === 'park' ? 2 : 1), like: g.label * 8 + this.partOf(r) }; }).sort((a, b) => b.x - a.x); let s = 0; const seen: Record<number, number> = {};
+    // A run that skis like the last one, in the same place, adds little. A new kind of run or a new place adds a lot.
+    v.forEach((q, i) => { const n = (seen[q.like] = (seen[q.like] ?? -1) + 1); s += q.x * Math.pow(0.8, i) * Math.pow(0.86, n); });
     let ride = 0, n = 0; for (const l of this.s.lifts) { ride += LIFTS[l.kind].comfort; n++; } return s * (1 + (n ? ride / n : 0) * 0.12);
   }
   comforts(k: Kind): number { let v = 0; const w: Partial<Record<BuildKind, number>> = { cocoa: 0.4, rental: k === 'learner' ? 1 : 0.2, school: k === 'learner' ? 1.2 : 0.2, waffle: 0.7, lodge: 1.6, fire: 0.4, garden: k === 'family' ? 1.8 : 0, view: 0.5, band: 0.8, inn: 1.4, sauna: 1, wax: k === 'racer' ? 1 : 0.2, race: k === 'racer' ? 1.6 : 0.2, park: k === 'park' ? 1.6 : 0 }, seen: Partial<Record<BuildKind, number>> = {}; for (const b of this.s.builds) { const c = (seen[b.kind] = (seen[b.kind] ?? 0) + 1); v += (w[b.kind] ?? 0) * (1 + (b.level - 1) * 0.4) / c; } return v; }

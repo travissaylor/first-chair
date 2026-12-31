@@ -3,6 +3,7 @@ import { GRIP, PAINTS, skyAt, view0, type Cam, type Scene, type View } from '../
 import { BUILDS, LIFTS, SKY, eventOn } from '../sim/catalog.ts';
 import { DT, OPEN, type Why } from '../sim/day.ts';
 import { FEAT, KEEPSAKES } from '../sim/feats.ts';
+import { foundOn } from '../sim/finds.ts';
 import { Game, type News } from '../sim/game.ts';
 import { REG } from '../sim/people.ts';
 import { heartsFor } from '../sim/progress.ts';
@@ -47,10 +48,14 @@ export class App {
   load2(): void { this.epoch++; this.tool = null; this.sel = null; this.undos = []; this.follow = 0; this.drawCard(); this.phase = 'evening'; this.scene.setHill(this.game.hill, true); this.dress(); this.shown = this.game.hill.s.cash; this.home(true); this.save(); this.fresh(); this.after(() => this.flush(), 900); }
   /** Things that stand in the village because of what has been done, and how large the village has grown. */
   dress(): void {
-    const { scene, game: g } = this, home = !g.hill.s.peak; scene.homes = Math.min(16, 2 + Math.floor(g.hill.s.level / 2.6)); scene.dress4 = (id) => (REG[id] ? { coat: REG[id].face.coat, color: REG[id].face.color } : null);
-    scene.keep = home ? this.keepsakes().map((k) => ({ pic: k.pic, x: 600 + k.dx, y: g.hill.t.len - 60 + k.dy, scale: k.scale })) : []; scene.setHill(g.hill, false);
+    const { scene, game: g } = this; scene.homes = Math.min(16, 2 + Math.floor(g.hill.s.level / 2.6)); scene.dress4 = (id) => (REG[id] ? { coat: REG[id].face.coat, color: REG[id].face.color } : null);
+    scene.keep = this.keepsakes(); scene.setHill(g.hill, false);
   }
-  keepsakes() { const S = this.game.save; return KEEPSAKES.filter((k) => (k.flag ? S.flags[k.flag] : k.feat ? S.feats[k.feat] : 0)); }
+  /** What stands on this mountain to be remembered by: at home what you have done, elsewhere what you found. */
+  keepsakes(): { pic: string; name: string; from: string; x: number; y: number; scale?: number }[] {
+    const g = this.game, S = g.save; if (g.hill.s.peak) return foundOn(g).map(({ find, x, y }) => ({ pic: find.pic, name: find.name, from: find.text, x, y }));
+    return KEEPSAKES.filter((k) => (k.flag ? S.flags[k.flag] : k.feat ? S.feats[k.feat] : 0)).map((k) => ({ pic: k.pic, name: k.name, from: k.from, x: 600 + k.dx, y: g.hill.t.len - 60 + k.dy, scale: k.scale }));
+  }
   /** Leaves the title behind and carries on wherever this game was. */
   start(): void {
     this.wake(); askToKeep(); const g = this.game, first = !g.hill.s.runs.length && g.save.days === 0; this.phase = g.day ? 'day' : 'evening'; this.el.over.replaceChildren(); this.sound.play('open'); this.home(); this.fresh(); if (g.news.length) this.flush(); else if (g.save.letter && !g.day) this.flush(); if (first) { this.setTool(new RunTool(this)); this.firstLook(); }
@@ -90,7 +95,7 @@ export class App {
   tap(x: number, y: number): void {
     if (this.phase === 'title') return; if (this.phase === 'night') return this.morning(); if (this.sheet || this.slides.length) return; if (this.tool) return this.tool.tap(x, y);
     const g = this.game, p = this.scene.pick(x, y, this.view); if (p?.kind === 'skier') { g.act('wave', p.id); return this.select({ kind: 'skier', id: p.id }); } if (p) return this.select(p);
-    const at = this.scene.toMap(x, y); if (!g.hill.s.peak) for (const [i, k] of this.keepsakes().entries()) { const q = this.scene.toScreen(600 + k.dx, g.hill.t.len - 60 + k.dy, 10); if (Math.hypot(q[0] - x, q[1] - y) < 30) return this.select({ kind: 'keep', id: i }); }
+    const at = this.scene.toMap(x, y); for (const [i, k] of this.keepsakes().entries()) { const q = this.scene.toScreen(k.x, k.y, 10); if (Math.hypot(q[0] - x, q[1] - y) < 30) return this.select({ kind: 'keep', id: i }); }
     if (!this.sel && g.hill.t.part(...at) >= g.hill.s.parts && at[1] > 0 && this.phase === 'evening') return this.openSheet('part'); this.select(null);
   }
   select(s: Sel | null): void { this.follow = 0; const was = this.sel; this.sel = s; if (s) { this.sound.play('pick'); const g = this.game.hill, b = s.kind === 'build' ? g.build(s.id) : null, l = s.kind === 'lift' ? g.lift(s.id) : null, r = s.kind === 'run' ? g.run(s.id) : null; if (s.kind === 'skier') this.follow = s.id; else if (b) this.lookAt(b.x, b.y - 14, 0.7); else if (l) this.lookAt((l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2); else if (r) this.lookAt(...r.pts[Math.floor(r.pts.length / 2)]); } else if (was) this.sound.play('shut'); this.drawCard(true); this.fresh(); }

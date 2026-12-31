@@ -65,7 +65,7 @@ export function pull(k: Kind, day: number, wx: Wx, week: string, weekPast: strin
   let p = sky[wx.sky]; if (k === 'powder') p = wx.sky === 'storm' ? 1.5 : wx.sky === 'snow' ? 1.6 : 0.62; if (k === 'veteran') p = p * 0.6 + 0.4; if (k === 'sightseer') p = wx.sky === 'clear' ? 1.6 : wx.sky === 'cloud' ? 0.8 : 0.25; if (k === 'racer') p = wx.sky === 'cold' ? 1.15 : wx.snow > 10 ? 0.5 : p; if (k === 'park') p = p * 0.7 + 0.35;
   const by: Partial<Record<string, Partial<Record<Kind | 'all', number>>>> = { open: { all: 0.8 }, crush: { all: 1.35, family: 2.3, learner: 1.7, racer: 0.8, powder: 0.7 }, deep: { all: 0.95, powder: 1.5, family: 0.8 }, race: { all: 1.1, racer: 3, veteran: 1.4 }, night: { all: 0.95, park: 1.6 }, parade: { all: 1.35, family: 1.6, sightseer: 1.6, veteran: 1.5 }, slush: { all: 0.92, park: 1.3, cruiser: 1.2, sightseer: 1.3, racer: 0.55, powder: 0.5 }, party: { all: 1.7, park: 2, veteran: 2 } };
   p *= by[e]?.[k] ?? by[e]?.all ?? 1; if (weekend(day)) p *= 1.3;
-  const w = WEEK[week]?.draw[k]; if (w) { const again = weekPast.length && weekPast[weekPast.length - 1] === week ? (weekPast[weekPast.length - 2] === week ? 0.25 : 0.5) : 1; p *= w > 1 ? 1 + (w - 1) * again : w; }
+  const w = WEEK[week]?.draw[k]; if (w) { const n = weekPast.length, again = n > 1 && weekPast[n - 2] === week ? (weekPast[n - 3] === week ? 0.2 : 0.5) : 1; p *= w > 1 ? 1 + (w - 1) * again : w; }
   return p * (m.draw[k] ?? 1);
 }
 export { EVENTS, SKY, KINDS };

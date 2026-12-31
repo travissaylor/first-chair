@@ -44,7 +44,7 @@ export class Day {
 
   private invite(): void {
     const { h, rng } = this, s = h.s, m = h.mods, day = s.day, wx = this.wx, wk = WEEK[s.week], lvl = s.level, rows: { p: Person; fresh: boolean; inn: boolean; who?: string }[] = [];
-    const keen = KINDS.map((k) => { const o = h.offer(k), fair = h.fair(k, day, wx) / (wk?.price ?? 1) ** 0, r = (s.price * (wk?.price ?? 1)) / fair, price = r < 0.55 ? 1.28 : r < 1 ? 1.28 - (r - 0.55) * 0.55 : Math.max(0.02, 1.03 - (r - 1) * 1.55); return o < 0.2 ? 0 : pull(k, day, wx, s.week, s.weekPast, m) * price * clamp(0.35 + 0.65 * h.report(k, wx), 0.2, 1.25); });
+    const keen = KINDS.map((k) => { const o = h.offer(k), fair = h.fair(k, day, wx) / (wk?.price ?? 1) ** 0, r = (s.price * (wk?.price ?? 1)) / fair, price = r < 0.55 ? 1.2 : r < 1 ? 1.2 - (r - 0.55) * 0.378 : Math.max(0.02, 1.03 - (r - 1) * 1.55); return o < 0.2 ? 0 : pull(k, day, wx, s.week, s.weekPast, m) * price * clamp(0.35 + 0.65 * h.report(k, wx), 0.2, 1.25); });
     for (const p of s.pool) if (rng.next() < (0.01 + 0.145 * p.lo) * keen[p.k]) rows.push({ p, fresh: false, inn: false });
     // Strangers hear about the place from friends, from posters and from the bus.
     const mixOf = h.crowdMix(), tot = mixOf.reduce((a, b) => a + b, 0) || 1, bus = h.has('bus'), busOpt = h.opt('bus'), reach = (13 + 2.05 * Math.pow(lvl, 1.02)) * m.reach * (1 + (bus ? 0.12 + bus.level * 0.12 : 0)), band = h.opt('band'), inn = h.opt('inn');
@@ -260,7 +260,7 @@ export class Day {
   crowd(): number { let n = 0; for (const k of this.sk) if (k.st && k.st !== DO.gone) n++; return n; }
   /** The books for the day. Wages, power and the night's work come off here. */
   settle(nightCost: number): Report {
-    const h = this.h, s = h.s, m = h.mods, guests = this.arrivals.length, joy = guests ? this.arrivals.reduce((a, b) => a + b.k.joy, 0) / guests : 0; const by = KINDS.map(() => 0); for (const a of this.arrivals) by[a.k.p.k] += clamp((a.k.joy - 52) / 9, 0, 5.5);
+    const h = this.h, s = h.s, m = h.mods, guests = this.arrivals.length, joy = guests ? this.arrivals.reduce((a, b) => a + b.k.joy, 0) / guests : 0; const by = KINDS.map(() => 0); for (const a of this.arrivals) by[a.k.p.k] += clamp((a.k.joy - 55) / 7, 0, 5.5);
     // Word travels in circles: a hill that pleases all sorts of people is talked about in more places.
     const hearts = Math.round((by.reduce((a, b) => a + Math.pow(b, 0.8) * 1.3, 0) + this.bonus) * m.hearts);
     const lift = [...this.lifts.values()].filter((l) => l.on), hours = this.evening ? 1.35 : 1, wages = money0((lift.reduce((a, l) => a + LIFTS[l.lift.kind].crew * 4, 0) + s.builds.reduce((a, b) => a + BUILDS[b.kind].run * (1 + (b.level - 1) * 0.6), 0)) * hours * m.wages) + h.upkeep(), power = money0(lift.reduce((a, l) => a + LIFTS[l.lift.kind].run, 0) * hours); s.cash -= wages + power;
