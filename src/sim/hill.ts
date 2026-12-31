@@ -8,7 +8,7 @@ import { runName } from './words.ts';
 export interface Quote { ok: boolean; why: string; cost: number; warn?: string }
 export interface RunQuote extends Quote { pts: Pt[]; label: number; hard: number; len: number; trees: number; from: string; to: string; g: Geo | null }
 export const money = (n: number): number => (n < 100 ? Math.round(n) : n < 1000 ? Math.round(n / 5) * 5 : n < 10000 ? Math.round(n / 25) * 25 : Math.round(n / 100) * 100);
-export const PART_COST = [1, 1.9, 3.6, 6.4, 10.5, 12, 14];
+export const PART_COST = [1, 3, 8, 19, 36, 40, 44];
 
 /** One mountain: what stands on it, what the player has decided, and what each night does to the snow. */
 export class Hill {
@@ -34,6 +34,8 @@ export class Hill {
   // ---- Prices before anything is spent ----
 
   opened(x: number, y: number): boolean { return this.t.part(x, y) < this.s.parts; }
+  /** The good lines go first. Each one more of the same costs a little extra. */
+  crowding(n: number, free: number, k = 0.14): number { return 1 + k * Math.max(0, n - free); }
   quoteRun(raw: Pt[], width: number, skipTidy = false): RunQuote {
     const t = this.t, half = HALVES[width], pts = skipTidy ? raw : tidy(raw, t), len = pathLen(pts), bad = (why: string): RunQuote => ({ ok: false, why, cost: 0, pts, label: 0, hard: 0, len, trees: 0, from: '', to: '', g: null });
     if (pts.length < 3) return bad('Keep going');
@@ -42,11 +44,11 @@ export class Hill {
       const [x, y] = pts[i]; if (x < 20 || x > W - 20) return { ...bad('That is outside your land'), g, label: g.label, hard: g.hard, trees };
       if (!this.opened(x, y)) return { ...bad('That part is not open yet'), g, label: g.label, hard: g.hard, trees };
       if (t.at(x, y) > t.at(...pts[i - 1]) + 1.4) return { ...bad('Runs only go down'), g, label: g.label, hard: g.hard, trees };
-      const k = t.part(x, y); part = Math.max(part, k); cost += (len / (pts.length - 1)) * (half / 23) * 0.2 * PART_COST[k];
+      const k = t.part(x, y); part = Math.max(part, k); cost += (len / (pts.length - 1)) * (half / 23) * 0.21 * PART_COST[k];
     }
     for (const b of this.s.builds) if (pts.some((p) => Math.hypot(p[0] - b.x, p[1] - b.y) < half + BUILDS[b.kind].size * 0.3 && p[1] < this.net.baseY - 6)) return { ...bad(`The ${BUILDS[b.kind].name.toLowerCase()} is in the way`), g, label: g.label, hard: g.hard, trees };
     const h0 = this.net.nearHub(p0, 78, true), f0 = h0 ? null : this.net.nearRun(p0, -1), e = p1[1] > this.net.baseY - 14, h1 = e ? null : this.net.nearHub(p1, 82, false), j1 = e || h1 ? null : this.net.nearRun(p1, -1), name = (id: number) => this.run(id)?.name ?? '';
-    cost = money((cost + trees * 1.5 * PART_COST[part] * this.mods.trees) * this.mods.build * this.mods.run);
+    cost = money((cost + trees * 1.5 * PART_COST[part] * this.mods.trees) * this.crowding(this.s.runs.filter((r) => this.partOf(r) === part).length, 5) * this.mods.build * this.mods.run);
     const all = { cost, pts, label: g.label, hard: g.hard, len, trees, g, from: h0 ? 'the lift' : f0 ? name(f0.id) : '', to: e ? 'the village' : h1 ? 'a lift' : j1 ? name(j1.id) : '' }, stop = (why: string): RunQuote => ({ ok: false, why, ...all });
     if (this.mods.noTrees !== undefined && trees + this.s.totals.trees > this.mods.noTrees) return stop('Too many old trees in the way');
     if (!h0 && !f0) return stop('Start at the top of a lift, or on another run'); if (len < 110) return stop('A little longer');
@@ -55,7 +57,7 @@ export class Hill {
     if (this.s.cash < cost) return { ...stop('Not enough money yet') }; return { ok: true, why: '', ...all };
   }
   quoteLift(kind: LiftKind, a: Pt, b: Pt): Quote & { len: number; rise: number } {
-    const k = LIFTS[kind], len = Math.hypot(a[0] - b[0], a[1] - b[1]), rise = this.t.at(...b) - this.t.at(...a), part = Math.max(this.t.part(...a), this.t.part(...b)), cost = money((k.cost + k.per * len) * this.mods.lift * this.mods.build), all = { len, rise, cost }, stop = (why: string) => ({ ok: false, why, ...all });
+    const k = LIFTS[kind], len = Math.hypot(a[0] - b[0], a[1] - b[1]), rise = this.t.at(...b) - this.t.at(...a), part = Math.max(this.t.part(...a), this.t.part(...b)), cost = money((k.cost + k.per * len) * this.crowding(this.s.lifts.filter((l) => l.kind === kind).length, 1, 0.3) * this.mods.lift * this.mods.build), all = { len, rise, cost }, stop = (why: string) => ({ ok: false, why, ...all });
     if (!this.opened(...a) || !this.opened(...b)) return stop('That part is not open yet'); void part;
     if (a[0] < 30 || a[0] > W - 30 || b[0] < 30 || b[0] > W - 30) return stop('That is outside your land'); if (rise < 12) return stop('The top must be higher than the bottom'); if (len < k.min) return stop('Too short'); if (len > k.max) return stop(`Too far for a ${k.name.toLowerCase()}`);
     for (const l of this.s.lifts) if (Math.hypot(l.a[0] - a[0], l.a[1] - a[1]) < 26 || Math.hypot(l.b[0] - b[0], l.b[1] - b[1]) < 26) return stop('Too close to another lift');
@@ -64,7 +66,7 @@ export class Hill {
     const near = a[1] > this.net.baseY || !!this.net.nearHub(a, 105, false) || !!this.net.nearHub(a, 105, true) || !!this.net.nearRun(a, -1); if (!near) return stop('People could not reach the bottom');
     if (this.s.cash < cost) return stop('Not enough money yet'); return { ok: true, why: '', ...all };
   }
-  buildCost(kind: BuildKind, level = 1): number { const n = this.s.builds.filter((b) => b.kind === kind).length; return money(BUILDS[kind].cost * [1, 2.1, 4.6][level - 1] * (level === 1 ? 1 + n * 0.45 : 1) * this.mods.build); }
+  buildCost(kind: BuildKind, level = 1): number { const n = this.s.builds.filter((b) => b.kind === kind).length; return money(BUILDS[kind].cost * [1, 2.4, 7][level - 1] * (level === 1 ? 1 + n * 0.5 : 1) * this.mods.build); }
   quoteBuild(kind: BuildKind, x: number, y: number): Quote & { view: number } {
     const k = BUILDS[kind], cost = this.buildCost(kind), view = this.view(x, y), stop = (why: string) => ({ ok: false, why, cost, view }), base = y > this.net.baseY - 20;
     if (x < 40 || x > W - 40 || y > this.t.len + 86) return stop('That is outside your land'); if (!this.opened(x, y)) return stop('That part is not open yet');
@@ -138,6 +140,8 @@ export class Hill {
   /** Who the hill appeals to right now, as shares. */
   crowdMix(): number[] { const base = { learner: 1.25, family: 1.15, cruiser: 0.8, racer: 0.5, powder: 0.45, park: 0.5, veteran: 0.4, sightseer: 0.55 }; return KINDS.map((k) => { const o = this.offer(k); return base[k] * (o < 0.25 ? 0 : clamp(o / 1.6, 0.15, 1.6)); }); }
 
+  /** Markers, ropes and people to look after a run, each day it exists. */
+  upkeep(): number { let n = 0; for (const r of this.s.runs) if (r.open) n += 2 + this.net.geo.get(r.id)!.len * 0.012 * PART_COST[this.partOf(r)] ** 0.85 * (r.half / 23) * (r.lamps ? 1.3 : 1); return Math.round(n * this.mods.wages); }
   /** About how many people the lifts can carry in a day without long queues. */
   room(): number { let n = 0; for (const l of this.s.lifts) { if (!l.open || !this.net.usable(l)) continue; const L = LIFTS[l.kind], len = this.net.lift.get(l.id)!.len, lap = len / (L.speed * this.mods.speed) + (len * 1.15) / 84 + 5; n += ((52 * L.seats * this.mods.queue) / L.gap) * Math.min(1, lap / 46); } return n; }
 
