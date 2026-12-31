@@ -25,17 +25,22 @@ export const ring = (f: number, size: number, ...kids: Kid[]): HTMLElement => { 
 /** Holds the screen together: what phase it is, what the fingers are doing, and what is written down. */
 export class App {
   game!: Game; view: View = view0(); phase: Phase = 'title'; tool: Tool | null = null; sel: Sel | null = null; speed = 1; paused = false; made = 0; runWidth = 1; sheet: { name: string; arg: unknown } | null = null; input: Input; skipping = false; hurt = false; lost = false;
-  private undos: { mark: string; label: string }[] = []; private slides: Slide[] = []; private acc = 0; private logged = 0; private nightT = 0; private nightFor = 0; private dirty = 0; private goal: Cam | null = null; private vx = 0; private vy = 0; private shown = 0; private saveT = 0; private saveSoon = 0; private pathVer = ''; private path: Pt[] = []; private cashEl: HTMLElement | null = null; private crowdEl: HTMLElement | null = null; private sunEl: HTMLElement | null = null; private last = { crowd: -1, sun: -1, face: '' }; private epoch = 0; private popT = 0; private slow = 0; private frames = 0; private spent = 0; private follow = 0; private sheetTop = 0; private closed: (() => void) | null = null;
+  private undos: { mark: string; label: string }[] = []; private slides: Slide[] = []; private acc = 0; private logged = 0; private nightT = 0; private nightFor = 0; private dirty = 0; private goal: Cam | null = null; private vx = 0; private vy = 0; private shown = 0; private saveT = 0; private saveSoon = 0; private pathVer = ''; private path: Pt[] = []; private cashEl: HTMLElement | null = null; private crowdEl: HTMLElement | null = null; private sunEl: HTMLElement | null = null; private last = { crowd: -1, sun: -1, face: '' }; private epoch = 0; private popT = 0; private slow = 0; private frames = 0; private spent = 0; private follow = 0; private sheetTop = 0; private closed: (() => void) | null = null; private press = 0;
   private readonly el: Record<'hud' | 'tool' | 'bar' | 'card' | 'sheet' | 'slide' | 'toast' | 'over' | 'tip', HTMLElement>;
   constructor(readonly scene: Scene, readonly sound: Sound, readonly keeper: Keeper, readonly root: HTMLElement, stage: HTMLElement) {
     const mk = (c: string) => root.appendChild(h(`div.${c}`)); this.el = { hud: mk('hud'), tool: mk('toolcard'), bar: mk('toolbar'), card: mk('inspect'), over: mk('over'), sheet: mk('sheets'), slide: mk('slides'), toast: mk('toasts'), tip: mk('hovertip') }; this.el.toast.setAttribute('role', 'status'); this.input = new Input(this, stage);
+    // Nothing under a finger may be rebuilt before the finger lifts, or the tap would be lost with the old button.
+    root.addEventListener('pointerdown', () => { this.press = performance.now(); }, true); const up = () => setTimeout(() => { this.press = 0; }, 50); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); root.addEventListener('click', () => { this.press = 0; }, true);
   }
+  private get held(): boolean { return this.press > 0 && performance.now() - this.press < 900; }
+  /** What the page shows is read from what is really open, never remembered separately. */
+  private marks(): void { const c = this.root.classList; c.toggle('has-tool', !!this.tool); c.toggle('has-sheet', !!this.sheet); c.toggle('has-card', !!this.sel); c.toggle('has-slide', this.slides.length > 0); }
 
   // ---- A game is loaded, or changed ----
 
   /** Everything on screen belongs to one game. When the game changes, all of it goes. */
   load(g: Game): void {
-    this.epoch++; this.game = g; this.tool = null; this.sel = null; this.undos = []; this.slides = []; this.sheet = null; this.closed = null; this.speed = 1; this.paused = false; this.skipping = false; this.acc = 0; this.follow = 0; this.logged = g.day?.log.length ?? 0; this.shown = g.hill.s.cash; for (const k of ['tool', 'bar', 'card', 'sheet', 'slide', 'over', 'toast'] as const) this.el[k].replaceChildren(); this.phase = 'title';
+    this.epoch++; this.game = g; this.tool = null; this.sel = null; this.undos = []; this.slides = []; this.sheet = null; this.closed = null; this.speed = 1; this.paused = false; this.skipping = false; this.acc = 0; this.follow = 0; this.logged = g.day?.log.length ?? 0; this.shown = g.hill.s.cash; for (const k of ['tool', 'bar', 'card', 'sheet', 'slide', 'over', 'toast'] as const) this.el[k].replaceChildren(); this.input.drop(); this.marks(); this.phase = 'title';
     this.scene.setHill(g.hill, true); this.dress(); this.home(true); this.fresh();
   }
   /** The same journey, on other ground or in another season. */
@@ -56,7 +61,9 @@ export class App {
   // ---- The camera ----
 
   /** How much of the top and bottom is covered by things to press. */
-  pads(): { t: number; b: number } { return this.phase === 'title' ? { t: 0, b: 0 } : { t: this.tool ? 128 : 150, b: 108 }; }
+  pads(): { t: number; b: number } { return this.phase === 'title' ? { t: 0, b: 0 } : this.wide ? { t: 56, b: this.tool ? 70 : 60 } : { t: this.tool ? 128 : 150, b: 108 }; }
+  /** A phone held sideways: everything to press sits at the edges and the height is precious. */
+  get wide(): boolean { return this.scene.w > this.scene.h && this.scene.h < 560; }
   /** Frames everything that has been built so far, as large as the screen allows. */
   home(now = false): void {
     const s = this.scene, H = this.game.hill, t = s.t, foot = t.sy(600, t.len + 96), xs: number[] = [430, 770], ys: number[] = [t.sy(600, t.len - 330)]; for (const l of H.s.lifts) for (const p of [l.a, l.b]) { xs.push(p[0]); ys.push(t.sy(...p) - 20); } for (const b of H.s.builds) { xs.push(b.x - 40, b.x + 40); ys.push(t.sy(b.x, b.y) - 40); }
@@ -69,9 +76,9 @@ export class App {
   glide(vx: number, vy: number): void { if (Math.hypot(vx, vy) > 60) { this.vx = vx; this.vy = vy; } }
   zoomAt(x: number, y: number, k: number): void { const s = this.scene, c = s.cam, [px, py] = s.toPic(x, y); this.goal = null; c.z = Math.max(s.least, Math.min(2.4, c.z * k)); c.x = px - (x - s.w / 2) / c.z; c.y = py - (y - s.h / 2) / c.z; s.clampCam(c, this.pads()); }
   /** Moves so that a place stays in clear view above, or beside, a card about it. */
-  lookAt(x: number, y: number, z = 0): void { const s = this.scene, side = s.w > s.h && s.h < 560, zz = Math.max(s.cam.z, z), p = s.toScreen(x, y), okX = side ? p[0] > 40 && p[0] < s.w * 0.52 : p[0] > 50 && p[0] < s.w - 50, okY = side ? p[1] > 70 && p[1] < s.h - 60 : p[1] > 190 && p[1] < s.h * 0.5; if (okX && okY && zz === s.cam.z) return; this.fly(side ? x + (s.w * 0.22) / zz : x, y, zz, side ? 0 : s.h * 0.12); }
+  lookAt(x: number, y: number, z = 0): void { const s = this.scene, side = this.wide, zz = Math.max(s.cam.z, z), p = s.toScreen(x, y), okX = side ? p[0] > 40 && p[0] < s.w * 0.52 : p[0] > 50 && p[0] < s.w - 50, okY = side ? p[1] > 70 && p[1] < s.h - 60 : p[1] > 190 && p[1] < s.h * 0.5; if (okX && okY && zz === s.cam.z) return; this.fly(side ? x + (s.w * 0.22) / zz : x, y, zz, side ? 0 : s.h * 0.12); }
   private moveCam(dt: number): void {
-    const s = this.scene, c = s.cam; if (this.follow && this.game.day) { const k = this.game.day.skier(this.follow); if (k && k.seen > s.time - 1) { const side = s.w > s.h && s.h < 560; this.goal = { x: k.vx + (side ? (s.w * 0.2) / c.z : 0), y: k.vy + (side ? 0 : (s.h * 0.1) / c.z), z: c.z }; } }
+    const s = this.scene, c = s.cam; if (this.follow && this.game.day) { const k = this.game.day.skier(this.follow); if (k && k.seen > s.time - 1) { const side = this.wide; this.goal = { x: k.vx + (side ? (s.w * 0.2) / c.z : 0), y: k.vy + (side ? 0 : (s.h * 0.1) / c.z), z: c.z }; } }
     if (this.goal) { const g = { ...this.goal }; s.clampCam(g, this.pads()); const f = settings.calm ? 1 : 1 - Math.exp(-dt * (this.follow ? 3.4 : 5.5)); c.x += (g.x - c.x) * f; c.y += (g.y - c.y) * f; c.z += (g.z - c.z) * f; if (!this.follow && Math.hypot(g.x - c.x, g.y - c.y) < 0.4 && Math.abs(g.z - c.z) < 0.002) this.goal = null; }
     else if (this.vx || this.vy) { this.pan(this.vx * dt, this.vy * dt); const k = Math.exp(-dt * 4.2); this.vx *= k; this.vy *= k; if (Math.hypot(this.vx, this.vy) < 12) this.vx = this.vy = 0; } s.clampCam(c, this.pads()); this.input.tick(dt);
   }
@@ -165,7 +172,7 @@ export class App {
 
   fresh(): void { this.dirty |= 2; }
   private drawHud(): void {
-    const g = this.game, s = g.hill.s, day = this.phase === 'day', q = day ? g.hill.today : g.hill.guess(1), el = this.el.hud; this.root.dataset.phase = this.phase; this.root.classList.toggle('summer', s.summer); if (this.phase === 'title') { el.replaceChildren(); this.title(); return; } if (this.phase === 'night') return el.replaceChildren();
+    const g = this.game, s = g.hill.s, day = this.phase === 'day', q = day ? g.hill.today : g.hill.guess(1), el = this.el.hud; this.marks(); this.root.dataset.phase = this.phase; this.root.classList.toggle('summer', s.summer); if (this.phase === 'title') { el.replaceChildren(); this.title(); return; } if (this.phase === 'night') return el.replaceChildren();
     const here = heartsFor(s.level), f = pct(s.hearts - here, heartsFor(s.level + 1) - here), goals = g.goals(); this.cashEl = h('b', null, cash(this.shown)); this.crowdEl = null; this.sunEl = null; this.last = { crowd: -1, sun: -1, face: '' };
     const top = h('div.top', null, btn('pill.money', 'Money', () => this.openSheet('book', 'days'), ic('coin', 24), this.cashEl), day ? (this.crowdEl = h('div.pill.crowd')) : btn('pill.fame', `Renown ${s.level}`, () => this.openSheet('fame'), ring(f, 34, h('b', null, s.level)), ic('heart', 18)), h('span.fill'), btn('pill.when', q ? SKY[q.sky].name : 'Season', () => this.openSheet(day ? 'book' : s.summer ? 'summer' : 'tonight', day ? 'season' : null), ic(s.summer ? 'sun' : q ? this.skyIcon(q.sky) : 'sun', 26), h('span', null, s.summer ? 'Summer' : `Day ${s.day}`)), btn('round.gear', 'Settings', () => this.openSheet('settings'), ic('gear', 26)));
     const list = btn('goals', 'Goals', () => this.openSheet('book', 'goals'), ...goals.map((a) => h(`div.goal.${a.tier}`, null, ring(pct(a.have, a.want), 26, ic(a.icon, 15)), h('span', null, a.text), a.want > 1 && !a.day ? h('em', null, this.count(a.icon === 'coin' || a.go === 'part' && a.want > 9, a.have, a.want)) : null)));
@@ -192,7 +199,7 @@ export class App {
   // ---- Every frame ----
 
   frame(dt: number): void {
-    const { view: v, scene: s, game: g } = this; if (this.dirty) { const d = this.dirty; this.dirty = 0; if (d & 2) this.drawHud(); if (d & 1 && this.tool) { this.el.tool.replaceChildren(h('div.paper', null, this.tool.card())); const b = this.el.bar.querySelector('.buy'); if (b) { b.classList.toggle('off', !this.tool.can()); } } }
+    const { view: v, scene: s, game: g } = this; if (this.dirty && !this.held) { const d = this.dirty; this.dirty = 0; if (d & 2) this.drawHud(); if (d & 1 && this.tool) { this.el.tool.replaceChildren(h('div.paper', null, this.tool.card())); const b = this.el.bar.querySelector('.buy'); if (b) { b.classList.toggle('off', !this.tool.can()); } } }
     if (this.phase === 'night') { this.nightT += dt; if (this.nightT > this.nightFor) this.morning(); } if (this.phase === 'day' && g.day) this.play(dt); this.moveCam(dt); this.live(dt);
     const d = this.phase === 'day' ? g.day : null, wx = g.hill.today; v.day = d; v.mix = this.paused ? 1 : Math.min(1, this.acc); v.calm = settings.calm; v.few = settings.few; v.summer += ((g.hill.s.summer ? 1 : 0) - v.summer) * Math.min(1, dt * 1.5); const dark = !!g.hill.mods.dark, tod = dark && !g.hill.s.summer ? 0.985 : this.phase === 'night' ? 0.985 : d ? skyAt(d.t, d.evening, dark) : g.hill.s.summer ? 0.42 : this.tool || this.phase === 'title' ? 0.79 : 0.83; v.tod = this.phase === 'night' || Math.abs(tod - v.tod) > 0.5 ? tod : v.tod + (tod - v.tod) * Math.min(1, dt * (d ? 8 : 2.4));
     const gl = d ? g.hill.gloom() : 0.05; v.gloom += (gl - v.gloom) * Math.min(1, dt * 1.6); if (this.phase !== 'night') { const f = d && wx.snow > 0 ? Math.min(1, wx.snow / 22) : 0; v.fall += (f - v.fall) * Math.min(1, dt); if (v.fall < 0.01) v.fall = 0; } v.wind = Math.min(1, (d ? wx.wind : 1.5) / 8);
@@ -200,14 +207,19 @@ export class App {
     this.sound.mood({ phase: g.hill.s.summer ? 'summer' : this.phase, crowd: d ? d.crowd() : 0, wind: v.wind, lifts: g.hill.s.lifts.length, speed: this.paused ? 0 : this.speed, tod: v.tod, busy: this.sheet || this.slides.length ? 1 : 0 });
   }
   private mark(v: View): void {
-    const g = this.game.hill, s = this.sel; if (s?.kind === 'run') { const r = g.run(s.id); if (r) v.hint = r.pts; } if (s?.kind === 'build') { const b = g.build(s.id); if (b) v.rings.push({ x: b.x, y: b.y + 4, on: 1 }); } if (s?.kind === 'lift') { const l = g.lift(s.id); if (l) v.rings.push({ x: l.a[0], y: l.a[1], on: 1 }, { x: l.b[0], y: l.b[1], on: 1 }); }
-    if (this.tool instanceof RunTool && !g.s.runs.length && !this.tool.raw.length) { const l = g.s.lifts.find((x) => x.b); const key = `${l?.id}`; if (l && this.pathVer !== key) { this.pathVer = key; this.path = wayDown(g, l.b, 0.7) ?? []; } if (l) v.hint = this.path; }
+    const g = this.game.hill, s = this.sel; if (s?.kind === 'run') { const r = g.run(s.id); if (r) v.hint = this.dots(r.pts); } if (s?.kind === 'build') { const b = g.build(s.id); if (b) v.rings.push({ x: b.x, y: b.y + 4, on: 1 }); } if (s?.kind === 'lift') { const l = g.lift(s.id); if (l) v.rings.push({ x: l.a[0], y: l.a[1], on: 1 }, { x: l.b[0], y: l.b[1], on: 1 }); }
+    if (this.tool instanceof RunTool && !g.s.runs.length && !this.tool.raw.length) { const l = g.s.lifts.find((x) => x.b); const key = `${l?.id}`; if (l && this.pathVer !== key) { this.pathVer = key; this.path = wayDown(g, l.b, 0.7) ?? []; } if (l) v.hint = this.dots(this.path); }
+  }
+  /** Turns a line on the map into dots an even step apart on the screen, with its corners rounded off. */
+  private dots(pts: Pt[]): Pt[] {
+    if (pts.length < 3) return pts; let p = pts; for (let n = 0; n < 2; n++) p = p.map((q, i) => (i && i < p.length - 1 ? [(p[i - 1][0] + q[0] * 2 + p[i + 1][0]) / 4, (p[i - 1][1] + q[1] * 2 + p[i + 1][1]) / 4] : q)); const t = this.scene.t, step = 21 / this.scene.cam.z, out: Pt[] = [p[0]]; let left = step;
+    for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], len = Math.hypot(b[0] - a[0], t.sy(...b) - t.sy(...a)); let at = 0; while (len - at >= left) { at += left; left = step; const f = at / len; out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); } left -= len - at; } return out;
   }
   /** Numbers that move on their own. */
   private live(dt: number): void {
     const c = this.game.hill.s.cash; if (this.cashEl && Math.abs(c - this.shown) > 0.5) { this.shown += (c - this.shown) * Math.min(1, dt * 7); if (Math.abs(c - this.shown) < 1) this.shown = c; const t = cash(this.shown); if (this.cashEl.textContent !== t) this.cashEl.textContent = t; this.cashEl.classList.toggle('red', this.shown < 0); }
     const d = this.game.day; if (d && this.crowdEl) { const n = d.crowd(); let j = 0, m = 0; for (const k of d.sk) if (k.st && k.st !== 7) { j += k.joy; m++; } const face = !m ? 'glad' : j / m > 60 ? 'glad' : j / m > 48 ? 'meh' : 'sad'; if (n !== this.last.crowd || face !== this.last.face) { this.last.crowd = n; this.last.face = face; this.crowdEl.replaceChildren(ic(face, 24), h('b', null, n)); } } if (d && this.sunEl) { const x = Math.round((d.t / d.end) * 1000) / 10; if (x !== this.last.sun) { this.last.sun = x; this.sunEl.style.left = `${Math.min(100, x)}%`; } }
-    if (this.sel?.kind === 'skier' && (this.frames++ % 20) === 0) this.drawCard();
+    if (this.sel?.kind === 'skier' && (this.frames++ % 20) === 0 && !this.held) this.drawCard();
   }
 
   // ---- Writing it down ----
