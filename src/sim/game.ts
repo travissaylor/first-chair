@@ -1,7 +1,8 @@
-import { BUILDS, EVENTS, KINDS, LIFTS, SEASON, WEEK, WEEKS, eventOn, type BuildKind, type LiftKind } from './catalog.ts';
+import { BUILDS, EVENTS, KINDS, LIFTS, SEASON, WEEK, WEEKS, eventOn, type BuildKind, type Kind, type LiftKind } from './catalog.ts';
 import { Day, OPEN, type Input } from './day.ts';
 import { FEATS } from './feats.ts';
 import { Hill, money } from './hill.ts';
+import { LETTER, LETTERS, type Fx } from './letters.ts';
 import { HOME } from './peaks.ts';
 import { CREW, CREW_BY, REG, REGULARS, ROLES, rankOf, type Role } from './people.ts';
 import { FIRST, PARTS, TASK, TASKS, TOP, giftsAt, heartsFor, levelOf, type Part, type Task } from './progress.ts';
@@ -16,7 +17,7 @@ export interface RegState { beat: number; met: number; since: number; p: Person;
 export interface Save {
   v: 1; seed: number; hills: HillState[]; at: number; days: number; secs: number; phase: 'evening' | 'day' | 'summer';
   flags: Record<string, number>; sum: Totals; feats: Record<string, number>; crew: string[]; crewDays: Record<string, number>; reg: Record<string, RegState>;
-  task: Task | null; tasksDone: number; range: { open: boolean; n: number; offers: Offer[]; peaks: Offer[]; perks: Record<string, number>; choose: string[] }; live: { inputs: Input[]; t: number } | null; paint: number[]; tips: string[]; seen: Record<string, number>; report: Report | null;
+  task: Task | null; tasksDone: number; range: { open: boolean; n: number; offers: Offer[]; peaks: Offer[]; perks: Record<string, number>; choose: string[] }; live: { inputs: Input[]; t: number } | null; paint: number[]; tips: string[]; seen: Record<string, number>; report: Report | null; letter: string; letters: Record<string, number>; spells: { fx: Fx; until: number; from: string }[];
 }
 export interface News { kind: 'level' | 'part' | 'beat' | 'meet' | 'feat' | 'task' | 'season' | 'bank' | 'peak' | 'race'; title: string; text: string; icon: string; who?: string; gift?: string; id?: string }
 export interface Goal { tier: 'near' | 'mid' | 'dream'; icon: string; text: string; have: number; want: number; line?: string; who?: string; go?: string }
@@ -36,7 +37,7 @@ export class Game {
   private lands = new Map<number, Terrain>();
   constructor(readonly save: Save) { this.go(save.at); if (save.phase === 'day' && save.live) this.resume(); else if (save.phase === 'day') save.phase = 'evening'; this.tally(); if (!save.task) this.nextTask(); }
   static fresh(seed: number): Game {
-    const s = Hill.start(0, 'First Chair', mix(seed, 1) % 1e6, 150), save: Save = { v: 1, seed, hills: [s], at: 0, days: 0, secs: 0, phase: 'evening', flags: {}, sum: zero(), feats: {}, crew: [], crewDays: {}, reg: {}, task: null, tasksDone: 0, range: { open: false, n: 0, offers: [], peaks: [], perks: {}, choose: [] }, live: null, paint: [0], tips: [], seen: {}, report: null };
+    const s = Hill.start(0, 'First Chair', mix(seed, 1) % 1e6, 150), save: Save = { v: 1, seed, hills: [s], at: 0, days: 0, secs: 0, phase: 'evening', flags: {}, sum: zero(), feats: {}, crew: [], crewDays: {}, reg: {}, task: null, tasksDone: 0, range: { open: false, n: 0, offers: [], peaks: [], perks: {}, choose: [] }, live: null, paint: [0], tips: [], seen: {}, report: null, letter: '', letters: {}, spells: [] };
     const t = new Terrain(HOME), a: [number, number] = [596, t.len - 214], b: [number, number] = [604, t.edge[0] - 316]; s.lifts.push({ id: 1, kind: 'rope', a, b, open: true, born: 0, paid: 240, paint: 0 }); s.builds.push({ id: 2, kind: 'cocoa', x: 730, y: t.len - 128, level: 1, opt: 1, born: 0, paid: 160 }); s.next = 3; return new Game(save);
   }
 
@@ -52,8 +53,9 @@ export class Game {
   mods(s: HillState): Mods {
     const m = plain(), o = s.peak ? this.save.range.peaks[s.peak - 1] : null, l = Math.max(s.level, this.save.flags.known ?? 1); if (o) for (const t of o.twists) TWIST[t]?.mod(m); for (const [id, n] of Object.entries(this.save.range.perks)) PERK[id]?.mod(m, n);
     for (const id of this.save.crew) CREW_BY[id]?.mod(m, Math.min(rankOf(this.save.crewDays[id] ?? 0), l >= levelOf('crew3') ? 3 : 2)); for (const p of PROJECTS) if (s.flags[`p:${p.id}`]) p.mod(m);
-    if (l >= levelOf('posters')) m.reach *= 1.12; if (l >= levelOf('film')) m.reach *= 1.14; if (s.summer) { m.build *= 0.8; } return m;
+    if (l >= levelOf('posters')) m.reach *= 1.12; if (l >= levelOf('film')) m.reach *= 1.14; if (s.summer) { m.build *= 0.8; } for (const p of this.save.spells) this.spell(m, p.fx); return m;
   }
+  private spell(m: Mods, f: Fx): void { m.reach *= f.reach ?? 1; m.learn *= f.learn ?? 1; m.love *= f.love ?? 1; m.falls *= f.falls ?? 1; m.guns *= f.guns ?? 1; m.fare *= f.fare ?? 1; m.speed *= f.speed ?? 1; if (f.draw) { m.draw = { ...m.draw }; for (const [k, v] of Object.entries(f.draw) as [Kind, number][]) m.draw[k] = (m.draw[k] ?? 1) * v; } }
   /** Rules may have changed: somebody was hired, or a perk was learned. */
   refresh(): void { this.hill.mods = this.mods(this.hill.s); this.hill.version++; }
   tally(): void { const t = zero(); for (const h of this.save.hills) for (const k of Object.keys(t) as (keyof Totals)[]) t[k] = k === 'best' ? Math.max(t.best, h.totals.best) : k === 'bestDay' ? 0 : t[k] + h.totals[k]; this.save.sum = t; }
@@ -109,11 +111,11 @@ export class Game {
     const guess = hf.guess; if (guess !== undefined && h.has('pump')) { if ((guess > 5 && wx.snow > 5) || (guess <= 5 && wx.snow <= 5 && !!this.night?.made)) add(F, 'reads'); } delete hf.guess; for (const o of BUILDS.waffle.opts) { const k = `w${o.id}`; if (h.opt('waffle') === o.id) add(hf, k); else hf[k] = Math.max(0, (hf[k] ?? 0) - 1); }
     this.hearts(r); this.bank(r); r.tip = ''; const tip = tipFor(this, r, d); r.tip = tip.text; r.tipGo = tip.go; this.save.tips.push(tip.id); if (this.save.tips.length > 4) this.save.tips.shift();
     s.last = r; s.history.push({ g: r.guests, n: r.net, j: r.joy }); s.shut = []; for (const x of d.sk) if (x.regular && this.save.reg[x.regular]) this.save.reg[x.regular].came++;
-    this.save.days++; s.days++; this.day = null; this.night = null; this.save.live = null; this.snap = ''; this.save.phase = 'evening'; this.save.report = r; this.tally(); this.check(r); this.jobs(r);
+    const fresh = this.news.length; this.save.days++; s.days++; this.save.spells = this.save.spells.filter((p) => p.until > this.save.days); this.day = null; this.night = null; this.save.live = null; this.snap = ''; this.save.phase = 'evening'; this.save.report = r; this.tally(); this.check(r); this.jobs(r); this.post(this.news.slice(fresh).every((n) => n.kind === 'task') && !r.opened.length);
     if (s.day >= SEASON) this.endSeason(); else s.day++; this.applyWeek(); this.autoPlan(); this.tidy(); h.version++; return r;
   }
   private hearts(r: Report): void {
-    const s = this.hill.s, was = s.level; s.hearts += r.hearts; while (s.level < TOP && s.hearts >= heartsFor(s.level + 1) && s.level < was + 2) { s.level++; for (const g of giftsAt(s.level)) { r.opened.push(g.id); if (!s.peak) this.news.push({ kind: 'level', title: g.name, text: g.line, icon: g.icon, id: g.id }); } } r.level = s.level; if (!s.peak) this.save.flags.known = Math.max(this.save.flags.known ?? 1, s.level);
+    const s = this.hill.s, was = s.level; s.hearts += r.hearts; while (s.level < TOP && s.hearts >= heartsFor(s.level + 1) && s.level < was + (was < 6 ? 2 : 1)) { s.level++; for (const g of giftsAt(s.level)) { r.opened.push(g.id); if (!s.peak) this.news.push({ kind: 'level', title: g.name, text: g.line, icon: g.icon, id: g.id }); } } r.level = s.level; if (!s.peak) this.save.flags.known = Math.max(this.save.flags.known ?? 1, s.level);
     if (s.level > was) for (const p of [0, 1, 2, 3, 4, 5, 6, 7]) if (s.level >= [1, 24, 24, 27, 30, 33, 38, 41][p] && !this.save.paint.includes(p)) this.save.paint.push(p);
   }
   /** Going broke costs something, but there is always tomorrow. */
@@ -126,6 +128,12 @@ export class Game {
 
   // ---- Everything that notices what you have done ----
 
+  /** The post comes on evenings when nothing else has happened, and never twice in three days. */
+  private post(quiet: boolean): void { const S = this.save; if (S.letter || !quiet || S.days < 6 || S.days < (S.flags.lastPost ?? 0) + 3) return; const list = LETTERS.filter((l) => S.letters[l.id] === undefined && (!l.can || l.can(this))); if (!list.length) return; S.letter = new Rng(mix(S.seed, S.days, 83)).pick(list).id; S.flags.lastPost = S.days; }
+  /** What an answer is worth in money and hearts, before it is given. */
+  worth(f: Fx): { cash: number; hearts: number } { const H = this.hill.s.history.slice(-4), n = Math.max(60, H.reduce((a, b) => a + b.n, 0) / Math.max(1, H.length)); return { cash: money(Math.abs(n * (f.cash ?? 0))) * Math.sign(f.cash ?? 0), hearts: Math.round((8 + this.hill.s.level * 1.7) * (f.hearts ?? 0)) }; }
+  answer(yes: boolean): string { const S = this.save, l = LETTER[S.letter]; if (!l) return ''; const c = yes ? l.a : l.b, w = this.worth(c.fx), s = this.hill.s; s.cash = Math.max(0, s.cash + w.cash); s.hearts += w.hearts; if (c.fx.days) S.spells.push({ fx: c.fx, until: S.days + c.fx.days, from: l.id }); S.letters[l.id] = yes ? 1 : 2; S.letter = ''; S.flags.letters = (S.flags.letters ?? 0) + 1; this.applyWeek(); return c.then; }
+
   give(cash = 0, hearts = 0): void { const s = this.hill.s, k = 1 + (s.parts - 1) * 0.35; s.cash += Math.round(cash * (cash > 200 ? 1 : k)); s.hearts += hearts; }
   check(r: Report | null): void {
     const s = this.hill.s, m = this.part; if (s.parts <= this.hill.t.shape.parts.length && !this.partDone() && m.ask.every((a) => { const [x, y] = a.have(this); return x >= y; })) { s.done.push(`part${s.parts}`); s.cash += m.gift; const last = s.parts === this.hill.t.shape.parts.length, next = this.hill.t.shape.parts[s.parts]; this.news.push({ kind: 'part', title: last ? `${this.hill.t.shape.parts[s.parts - 1].name} is yours` : `${this.hill.t.shape.parts[s.parts - 1].name}, done`, text: m.done, icon: 'peak', gift: last ? `$${m.gift}` : `$${m.gift}, and the way to ${next.name}` }); if (last && !s.peak) this.openRange(); }
@@ -133,10 +141,10 @@ export class Game {
     if (r) this.regulars(r); this.feats(r);
   }
   private regulars(r: Report): void {
-    const S = this.save, had = S.flags.beats ?? 0; for (const q of REGULARS) { const st = S.reg[q.id], b = q.beats[st?.beat ?? 0]; if (!st || !b || S.days - st.since < 2) continue; const [a, w] = b.need(this, r); if (a < w) continue; st.beat++; st.since = S.days; st.p.lo = Math.min(1, st.p.lo + 0.15); if (b.gift) { this.give(b.gift.cash ?? 0, b.gift.hearts ?? 0); if (b.gift.flag) S.flags[b.gift.flag] = 1; } S.flags.beats = (S.flags.beats ?? 0) + 1; if (st.beat >= q.beats.length) S.flags.stories = (S.flags.stories ?? 0) + 1; this.news.push({ kind: 'beat', who: q.id, title: q.name, text: b.then, icon: 'heart', gift: [b.gift?.cash ? `$${b.gift.cash}` : '', b.gift?.hearts ? `${b.gift.hearts} hearts` : ''].filter(Boolean).join(' and ') }); }
-    if ((S.flags.beats ?? 0) >= had + 3) S.flags.treble = 1; const next = REGULARS.find((q) => { if (S.reg[q.id]) return false; const [a, w] = q.from(this, r); return a >= w; }); if (next && S.days >= (S.flags.lastMet ?? -9) + 2) { S.flags.lastMet = S.days; S.reg[next.id] = { beat: 0, met: S.days, since: S.days - 1, p: { s: mix(S.seed, 77, next.id.length * 31 + next.id.charCodeAt(0) * 7 + next.id.charCodeAt(1)), k: KINDS.indexOf(next.kind), sk: next.sk, lo: 0.5, v: 1 }, came: 0 }; this.news.push({ kind: 'meet', who: next.id, title: next.name, text: next.beats[0].ask, icon: 'people', gift: next.line }); }
+    const S = this.save, order = REGULARS.slice().sort((a, b) => (S.reg[a.id]?.since ?? 0) - (S.reg[b.id]?.since ?? 0)); let told = false; for (const q of order) { if (told) break; const st = S.reg[q.id], b = q.beats[st?.beat ?? 0]; if (!st || !b || S.days - st.since < 2) continue; const [a, w] = b.need(this, r); if (a < w) continue; told = true; st.beat++; st.since = S.days; st.p.lo = Math.min(1, st.p.lo + 0.15); if (b.gift) { this.give(b.gift.cash ?? 0, b.gift.hearts ?? 0); if (b.gift.flag) S.flags[b.gift.flag] = 1; } S.flags.beats = (S.flags.beats ?? 0) + 1; if (st.beat >= q.beats.length) S.flags.stories = (S.flags.stories ?? 0) + 1; this.news.push({ kind: 'beat', who: q.id, title: q.name, text: b.then, icon: 'heart', gift: [b.gift?.cash ? `$${b.gift.cash}` : '', b.gift?.hearts ? `${b.gift.hearts} hearts` : ''].filter(Boolean).join(' and ') }); }
+    const next = REGULARS.find((q) => { if (S.reg[q.id]) return false; const [a, w] = q.from(this, r); return a >= w; }); if (next && !told && S.days >= (S.flags.lastMet ?? -9) + 2) { S.flags.lastMet = S.days; S.reg[next.id] = { beat: 0, met: S.days, since: S.days - 1, p: { s: mix(S.seed, 77, next.id.length * 31 + next.id.charCodeAt(0) * 7 + next.id.charCodeAt(1)), k: KINDS.indexOf(next.kind), sk: next.sk, lo: 0.5, v: 1 }, came: 0 }; this.news.push({ kind: 'meet', who: next.id, title: next.name, text: next.beats[0].ask, icon: 'people', gift: next.line }); }
   }
-  feats(r: Report | null): void { for (const f of FEATS) if (!this.save.feats[f.id]) { const [a, w] = f.need(this, r); if (a >= w) { this.save.feats[f.id] = this.save.days + 1; this.news.push({ kind: 'feat', title: f.name, text: f.line, icon: f.icon, id: f.id, gift: f.leaves }); } } }
+  feats(r: Report | null): void { let n = 0; for (const f of FEATS) if (!this.save.feats[f.id] && n < 2) { const [a, w] = f.need(this, r); if (a >= w) { n++; this.save.feats[f.id] = this.save.days + 1; this.news.push({ kind: 'feat', title: f.name, text: f.line, icon: f.icon, id: f.id, gift: f.leaves }); } } }
   checkTask(r: Report | null): boolean { const t = this.save.task; if (!t) return false; const k = TASK[t.id], v = k.have(this, r); if (v < t.want) return false; const s = this.hill.s, cash = money((14 + 5 * Math.pow(s.level, 1.55)) * (this.save.tasksDone < 6 ? 1.8 : 1)), hearts = Math.round(4 + s.level * 1.6); s.cash += cash; s.hearts += hearts; this.save.tasksDone++; this.news.push({ kind: 'task', title: k.text(t.want, this), text: '', icon: k.icon, gift: `$${cash} and ${hearts} hearts` }); this.nextTask(); return true; }
   /** A job nobody managed in five days makes way for another. */
   private jobs(r: Report): void { let n = 0; while (n++ < 3 && this.checkTask(n === 1 ? r : null)); const t = this.save.task; if (t && this.save.days - t.day >= 5 && this.save.tasksDone >= FIRST.length) this.nextTask(); if (!t) this.nextTask(); }

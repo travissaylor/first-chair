@@ -33,7 +33,7 @@ const CLIMATE: Record<string, { temp: number; w: Partial<Record<Sky, number>> }>
   open: { temp: -3, w: { clear: 3, cloud: 3, snow: 3, storm: 0.6, wind: 1, cold: 1, fog: 1, thaw: 1.4 } }, crush: { temp: -4, w: { clear: 4, cloud: 3, snow: 2, storm: 0.7, wind: 1.2, cold: 1.4, fog: 0.8, thaw: 1 } },
   deep: { temp: -9, w: { clear: 2.4, cloud: 1.5, snow: 3.2, storm: 2.6, wind: 1.5, cold: 2.6, fog: 0.6, thaw: 0.3 } }, race: { temp: -7, w: { clear: 4, cloud: 2, snow: 1.2, wind: 1, cold: 1.5 } },
   night: { temp: -6, w: { clear: 3.4, cloud: 2, snow: 2.2, storm: 1, wind: 1, cold: 1.6, fog: 0.8, thaw: 0.7 } }, parade: { temp: -3, w: { clear: 4, cloud: 2, snow: 1.5 } },
-  slush: { temp: 3, w: { clear: 4.4, cloud: 2, snow: 1.3, storm: 0.6, wind: 1, fog: 0.7, thaw: 3 } }, party: { temp: 6, w: { clear: 5, cloud: 2, thaw: 2 } },
+  slush: { temp: 1.5, w: { clear: 4.4, cloud: 2, snow: 1.3, storm: 0.6, wind: 1, fog: 0.7, thaw: 3 } }, party: { temp: 4, w: { clear: 5, cloud: 2, thaw: 2 } },
 };
 const settle = (sky: Sky, temp: number, r: Rng, m: Mods): Wx => {
   let t = temp, wind = r.range(0.5, 3.5), snow = 0; if (sky === 'storm') { wind = r.range(5.4, 8.6); snow = r.range(20, 46); t = Math.min(t, -2); } if (sky === 'snow') { snow = r.range(6, 17); wind += 1; t = Math.min(t, -0.5); } if (sky === 'wind') wind = r.range(5.4, 8.8); if (sky === 'cold') t -= r.range(6, 11); if (sky === 'thaw') t = Math.max(t + r.range(5, 9), 2.5);

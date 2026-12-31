@@ -49,6 +49,8 @@ export class Hill {
     for (const b of this.s.builds) if (pts.some((p) => Math.hypot(p[0] - b.x, p[1] - b.y) < half + BUILDS[b.kind].size * 0.3 && p[1] < this.net.baseY - 6)) return { ...bad(`The ${BUILDS[b.kind].name.toLowerCase()} is in the way`), g, label: g.label, hard: g.hard, trees };
     const h0 = this.net.nearHub(p0, 78, true), f0 = h0 ? null : this.net.nearRun(p0, -1), e = p1[1] > this.net.baseY - 14, h1 = e ? null : this.net.nearHub(p1, 82, false), j1 = e || h1 ? null : this.net.nearRun(p1, -1), name = (id: number) => this.run(id)?.name ?? '';
     cost = money((cost + trees * 1.5 * PART_COST[part] * this.mods.trees) * this.crowding(this.s.runs.filter((r) => this.partOf(r) === part).length, 5) * this.mods.build * this.mods.run);
+    // Nobody is ever stuck: the first run costs no more than there is, and the valley lends a first rope tow.
+    if (!this.s.runs.length) cost = Math.min(cost, Math.max(0, Math.floor(this.s.cash)));
     const all = { cost, pts, label: g.label, hard: g.hard, len, trees, g, from: h0 ? 'the lift' : f0 ? name(f0.id) : '', to: e ? 'the village' : h1 ? 'a lift' : j1 ? name(j1.id) : '' }, stop = (why: string): RunQuote => ({ ok: false, why, ...all });
     if (this.mods.noTrees !== undefined && trees + this.s.totals.trees > this.mods.noTrees) return stop('Too many old trees in the way');
     if (!h0 && !f0) return stop('Start at the top of a lift, or on another run'); if (len < 110) return stop('A little longer');
@@ -57,7 +59,7 @@ export class Hill {
     if (this.s.cash < cost) return { ...stop('Not enough money yet') }; return { ok: true, why: '', ...all };
   }
   quoteLift(kind: LiftKind, a: Pt, b: Pt): Quote & { len: number; rise: number } {
-    const k = LIFTS[kind], len = Math.hypot(a[0] - b[0], a[1] - b[1]), rise = this.t.at(...b) - this.t.at(...a), part = Math.max(this.t.part(...a), this.t.part(...b)), cost = money((k.cost + k.per * len) * this.crowding(this.s.lifts.filter((l) => l.kind === kind).length, 1, 0.3) * this.mods.lift * this.mods.build), all = { len, rise, cost }, stop = (why: string) => ({ ok: false, why, ...all });
+    const k = LIFTS[kind], len = Math.hypot(a[0] - b[0], a[1] - b[1]), rise = this.t.at(...b) - this.t.at(...a), part = Math.max(this.t.part(...a), this.t.part(...b)), cost = kind === 'rope' && !this.s.lifts.length ? 0 : money((k.cost + k.per * len) * this.crowding(this.s.lifts.filter((l) => l.kind === kind).length, 1, 0.3) * this.mods.lift * this.mods.build), all = { len, rise, cost }, stop = (why: string) => ({ ok: false, why, ...all });
     if (!this.opened(...a) || !this.opened(...b)) return stop('That part is not open yet'); void part;
     if (a[0] < 30 || a[0] > W - 30 || b[0] < 30 || b[0] > W - 30) return stop('That is outside your land'); if (rise < 12) return stop('The top must be higher than the bottom'); if (len < k.min) return stop('Too short'); if (len > k.max) return stop(`Too far for a ${k.name.toLowerCase()}`);
     for (const l of this.s.lifts) if (Math.hypot(l.a[0] - a[0], l.a[1] - a[1]) < 26 || Math.hypot(l.b[0] - b[0], l.b[1] - b[1]) < 26) return stop('Too close to another lift');
@@ -116,11 +118,11 @@ export class Hill {
     const word = thin > 0.55 ? 'Bare' : thin > 0.18 ? 'Thin' : fresh > 9 ? 'Deep powder' : slush > 0.5 ? 'Slushy' : ice > 0.5 ? 'Icy' : bumps > 0.5 ? 'Bumpy' : fresh > 3 ? 'Fresh snow' : groomed > 0.5 ? 'Smooth' : 'Packed'; return { depth, fresh, bumps, ice, slush, groomed, thin, word };
   }
   /** How well a run suits somebody, from 0 to 1. */
-  suits(hard: number, sk: number): number { const d = hard - sk; return d > 0.35 ? clamp(1 - (d - 0.35) * 1.5) : d < -1 ? clamp(1 + (d + 1) * 0.55, 0.15) : 1; }
+  suits(hard: number, sk: number): number { const d = hard - sk; return d > 0.35 ? clamp(1 - (d - 0.35) * 1.5) : d < -0.55 ? clamp(1 + (d + 0.55) * 0.62, 0.12) : 1; }
   /** What the hill offers a kind of person, before weather: a number that grows with every run, lift and comfort that suits them. */
   offer(k: Kind, sk?: number): number {
     const info = KIND[k], mid = sk ?? (info.skill[0] + info.skill[1]) / 2; if (k === 'sightseer') { const foot = this.s.lifts.filter((l) => LIFTS[l.kind].foot).length; return foot ? 2.2 + this.s.builds.filter((b) => b.y < this.net.baseY && (b.kind === 'lodge' || b.kind === 'view' || b.kind === 'waffle')).reduce((a, b) => a + b.level * 0.45 + this.view(b.x, b.y) * 0.8, 0) : 0; }
-    const v = this.s.runs.filter((r) => !this.net.loose.has(r.id) && r.open).map((r) => { const g = this.net.geo.get(r.id)!; return this.suits(g.hard, mid) * Math.pow(Math.min(1200, g.len) / 340, 0.55) * (r.park && k === 'park' ? 2 : 1); }).sort((a, b) => b - a); let s = 0; v.forEach((x, i) => { s += x * Math.pow(0.8, i); });
+    const v = this.s.runs.filter((r) => !this.net.loose.has(r.id) && r.open).map((r) => { const g = this.net.geo.get(r.id)!; return this.suits(g.hard, mid) * Math.pow(Math.min(1200, g.len) / 340, 0.55) * (r.park && k === 'park' ? 2 : 1); }).sort((a, b) => b - a); let s = 0; v.forEach((x, i) => { s += x * Math.pow(0.76, i); });
     let ride = 0, n = 0; for (const l of this.s.lifts) { ride += LIFTS[l.kind].comfort; n++; } return s * (1 + (n ? ride / n : 0) * 0.12);
   }
   comforts(k: Kind): number { let v = 0; const w: Partial<Record<BuildKind, number>> = { cocoa: 0.4, rental: k === 'learner' ? 1 : 0.2, school: k === 'learner' ? 1.2 : 0.2, waffle: 0.7, lodge: 1.6, fire: 0.4, garden: k === 'family' ? 1.8 : 0, view: 0.5, band: 0.8, inn: 1.4, sauna: 1, wax: k === 'racer' ? 1 : 0.2, race: k === 'racer' ? 1.6 : 0.2, park: k === 'park' ? 1.6 : 0 }, seen: Partial<Record<BuildKind, number>> = {}; for (const b of this.s.builds) { const c = (seen[b.kind] = (seen[b.kind] ?? 0) + 1); v += (w[b.kind] ?? 0) * (1 + (b.level - 1) * 0.4) / c; } return v; }
@@ -169,10 +171,10 @@ export class Hill {
         if (fall > 0) { n.d[i] += fall * 0.62; n.f[i] = Math.min(45, n.f[i] * 0.7 + fall); n.i[i] *= Math.exp(-fall / 9); n.b[i] *= Math.exp(-fall / 22); n.g[i] *= Math.exp(-fall / 4); } else n.f[i] *= 0.72;
         if (on) { n.d[i] += (soft ? 11 : 17) * cold; n.i[i] = clamp(n.i[i] * 0.4 + (soft ? 0 : 0.16)); n.b[i] = clamp(n.b[i] + 0.1); out.made += 1; }
         if (gr && winch) { n.d[i] += n.f[i] * 0.12; n.f[i] *= 0.12; n.b[i] = 0; n.i[i] = clamp(n.i[i] * 0.35 + (G === 'firm' ? 0.12 : 0)); n.g[i] = 1; } else n.g[i] *= 0.45;
-        n.d[i] = Math.max(0, n.d[i] - 0.6 - Math.max(0, T) * 1.5 + rest * 1.2);
+        n.d[i] = Math.max(0, n.d[i] - 0.6 - Math.max(0, T) * 0.9 + rest * 1.2);
       }
     }
-    s.cover = clamp(s.cover * 0.985 + wx.snow * 0.62 - Math.max(0, wx.temp) * 2.2, 0, 160); if (wx.sky === 'storm') s.totals.storms++; this.version++; return out;
+    s.cover = clamp(s.cover * 0.985 + wx.snow * 0.62 - Math.max(0, wx.temp) * 1.6, 0, 160); if (wx.sky === 'storm') s.totals.storms++; this.version++; return out;
   }
   weekMod(k: 'rest'): number { return this.s.week === 'rest' && k === 'rest' ? 0.5 : 0; }
   /** A slope loaded with new snow stays shut until patrol says so. Never any danger: only a closed run and a decision. */

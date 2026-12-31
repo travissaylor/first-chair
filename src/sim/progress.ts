@@ -17,7 +17,7 @@ export const giftsAt = (l: number): Gift[] => LEVELS[l] ?? (l % 5 === 0 ? [T(`fa
 const AT = new Map<string, number>(); LEVELS.forEach((g, i) => g.forEach((x) => AT.set(x.id, i)));
 export const levelOf = (id: string): number => AT.get(id) ?? 1;
 /** Hearts needed to reach a level. Tuned with the computer players, so something opens every seven or eight minutes. */
-export const heartsFor = (l: number): number => { const n = l - 1; return n <= 0 ? 0 : Math.round((24 * Math.pow(n, 1.18) + 0.08 * Math.pow(n, 3.52)) / 5) * 5; };
+export const heartsFor = (l: number): number => { const n = l - 1; return n <= 0 ? 0 : Math.round((24 * Math.pow(n, 1.18) + 0.07 * Math.pow(n, 3.5)) / 5) * 5; };
 
 /** The five parts of a mountain. Finish what one is about, and the way to the next opens. */
 export interface Part { cost: number; ask: { text: string; have: (g: Game) => [number, number] }[]; done: string; gift: number }
@@ -25,9 +25,9 @@ const best = (n: number) => ({ text: `Welcome ${n} people in one day`, have: (g:
 export const PARTS: Part[] = [
   { cost: 0, ask: [{ ...runs(3, 0), text: 'Have 3 runs' }, best(38), lev(6)], done: 'The nursery slope is a proper little ski hill. People have started to say its name.', gift: 200 },
   { cost: 1100, ask: [{ text: 'Have a run 600 metres long', have: (g) => [Math.round(Math.min(600, Math.max(0, ...g.hill.s.runs.map((r) => g.hill.net.geo.get(r.id)!.len)))), 600] }, best(85), lev(13)], done: 'The larches are full of voices, and there is a queue for waffles. It is a good queue.', gift: 900 },
-  { cost: 7500, ask: [{ ...runs(4, 2), text: 'Have 4 runs from the Shoulder or above' }, best(150), { text: 'Average a joy of 64 in one day', have: (g) => [Math.min(64, g.hill.s.flags.joybest ?? 0), 64] }], done: 'From the Shoulder you can see four valleys. In all four, somebody is looking back.', gift: 5000 },
-  { cost: 36000, ask: [{ text: 'Hold a race or a parade with a mark of 60', have: (g) => [Math.min(60, Math.max(g.hill.s.flags.racebest ?? 0, g.hill.s.flags.paradeBest ?? 0)), 60] }, best(235), lev(29)], done: 'They used to say nobody would ever ski the Bowl. They say it now while queueing to ski the Bowl.', gift: 16000 },
-  { cost: 118000, ask: [{ text: 'Join the Summit to the village without a break', have: (g) => [g.topToBottom() ? 1 : 0, 1] }, best(330), lev(37)], done: 'One rope tow, a cocoa shack, and a hill nobody had heard of. Look at it now.', gift: 60000 },
+  { cost: 11000, ask: [{ ...runs(4, 2), text: 'Have 4 runs from the Shoulder or above' }, best(150), { text: 'Average a joy of 68 in one day', have: (g) => [Math.min(68, g.hill.s.flags.joybest ?? 0), 68] }], done: 'From the Shoulder you can see four valleys. In all four, somebody is looking back.', gift: 5000 },
+  { cost: 52000, ask: [{ text: 'Hold a race or a parade with a mark of 60', have: (g) => [Math.min(60, Math.max(g.hill.s.flags.racebest ?? 0, g.hill.s.flags.paradeBest ?? 0)), 60] }, best(210), lev(29)], done: 'They used to say nobody would ever ski the Bowl. They say it now while queueing to ski the Bowl.', gift: 16000 },
+  { cost: 165000, ask: [{ text: 'Join the Summit to the village without a break', have: (g) => [g.topToBottom() ? 1 : 0, 1] }, best(300), lev(37)], done: 'One rope tow, a cocoa shack, and a hill nobody had heard of. Look at it now.', gift: 60000 },
 ];
 
 /** Small jobs for the next few minutes, picked to suit how the hill is doing. `base` is what the count stood at when it was set. */
