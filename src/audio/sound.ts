@@ -1,0 +1,1 @@
+export class Sound { play(_name: string, _v = 1): void {} wake(): void {} level(): void {} mood(_m: { phase: string; crowd: number; wind: number; lifts: number; speed: number; tod: number; busy: number }): void {} build(): void {} hush(_on: boolean): void {} }

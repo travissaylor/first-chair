@@ -1,4 +1,4 @@
-import { BUILDS, EVENTS, KINDS, LIFTS, SEASON, WEEK, WEEKS, eventOn, type BuildKind, type Kind, type LiftKind } from './catalog.ts';
+import { BUILDS, EVENTS, KINDS, LIFTS, LIFT_KINDS, SEASON, WEEK, WEEKS, eventOn, type BuildKind, type Kind, type LiftKind } from './catalog.ts';
 import { Day, OPEN, type Input } from './day.ts';
 import { FEATS } from './feats.ts';
 import { Hill, money } from './hill.ts';
@@ -20,7 +20,7 @@ export interface Save {
   task: Task | null; tasksDone: number; range: { open: boolean; n: number; offers: Offer[]; peaks: Offer[]; perks: Record<string, number>; choose: string[] }; live: { inputs: Input[]; t: number } | null; paint: number[]; tips: string[]; seen: Record<string, number>; report: Report | null; letter: string; letters: Record<string, number>; spells: { fx: Fx; until: number; from: string }[];
 }
 export interface News { kind: 'level' | 'part' | 'beat' | 'meet' | 'feat' | 'task' | 'season' | 'bank' | 'peak' | 'race'; title: string; text: string; icon: string; who?: string; gift?: string; id?: string }
-export interface Goal { tier: 'near' | 'mid' | 'dream'; icon: string; text: string; have: number; want: number; line?: string; who?: string; go?: string }
+export interface Goal { tier: 'near' | 'mid' | 'dream'; icon: string; text: string; have: number; want: number; line?: string; who?: string; go?: string; day?: boolean }
 export interface Project { id: string; name: string; icon: string; line: string; mod: (m: Mods) => void }
 /** One big job each summer. They last as long as the mountain does. */
 export const PROJECTS: Project[] = [
@@ -156,7 +156,7 @@ export class Game {
   swapTask(): void { if (this.save.tasksDone >= FIRST.length) { this.save.tasksDone++; this.nextTask(); } }
   /** Three things in view: one for now, one for this stretch, and one to dream about. */
   goals(): Goal[] {
-    const out: Goal[] = [], s = this.hill.s, t = this.save.task; this.tally(); if (t) { const k = TASK[t.id], v = k.keep ? k.have(this, null) : 0; out.push({ tier: 'near', icon: k.icon, text: k.text(t.want, this), have: Math.min(v, t.want), want: t.want, go: k.go }); }
+    const out: Goal[] = [], s = this.hill.s, t = this.save.task; this.tally(); if (t) { const k = TASK[t.id], v = k.keep ? k.have(this, null) : 0; out.push({ tier: 'near', icon: k.icon, text: k.text(t.want, this), have: Math.min(v, t.want), want: t.want, go: k.go, day: !k.keep }); }
     const mids: Goal[] = []; if (!this.partDone()) for (const a of this.part.ask) { const [x, w] = a.have(this); if (x < w) mids.push({ tier: 'mid', icon: 'peak', text: a.text, have: x, want: w, line: `For ${this.hill.t.shape.parts[s.parts - 1].name}` }); } else { const o = this.canOpen(); if (o) mids.push({ tier: 'mid', icon: 'peak', text: `Open ${o.name}`, have: Math.min(s.cash, o.cost), want: o.cost, go: 'part' }); } for (const x of this.stars()) if (x.have < x.want) mids.push({ tier: 'mid', icon: 'star', text: x.text, have: x.have, want: x.want });
     for (const q of REGULARS) { const st = this.save.reg[q.id], b = q.beats[st?.beat ?? 99]; if (st && b) { const [x, w] = b.need(this, s.last); if (x < w) mids.push({ tier: 'mid', icon: 'heart', text: b.goal, have: x, want: w, line: `For ${q.name}`, who: q.id }); } } mids.sort((a, b) => b.have / b.want + (b.icon === 'peak' ? 0.35 : 0) - a.have / a.want - (a.icon === 'peak' ? 0.35 : 0)); if (mids[0]) out.push(mids[0]);
     const n = this.hill.t.shape.parts.length, dream: Goal = s.parts < n ? { tier: 'dream', icon: 'peak', text: s.parts + 1 < n && this.partDone() ? `Reach ${this.hill.t.shape.parts[n - 1].name}` : `Open ${this.hill.t.shape.parts[Math.min(n - 1, s.parts + (this.partDone() ? 0 : 0))].name}`, have: s.parts, want: n, go: 'part' } : !this.save.range.open ? { tier: 'dream', icon: 'map', text: 'See what lies behind the Summit', have: PARTS[4].ask.filter((a) => { const [x, w] = a.have(this); return x >= w; }).length, want: 3 } : { tier: 'dream', icon: 'map', text: s.peak && !s.stars ? `Finish ${s.name}` : 'Choose the next peak', have: this.stars().filter((x) => x.have >= x.want).length, want: Math.max(1, this.stars().length), go: 'map' };
@@ -193,6 +193,16 @@ export class Game {
   }
   travel(i: number): boolean { if (this.day || !this.save.hills[i] || i === this.save.at) return false; this.rest(); this.go(i); this.save.phase = this.hill.s.summer ? 'summer' : 'evening'; this.save.task = null; this.nextTask(); this.applyWeek(); this.autoPlan(); return true; }
   private rest(): void { const s = this.hill.s; this.tidy(); if (s.pool.length > 160) { s.pool.sort((a, b) => b.lo - a.lo || a.s - b.s); s.pool.length = 160; } }
+
+  // ---- Taking it back ----
+
+  /** Everything a purchase can change, so the last one can be undone for its full price. */
+  mark(): string { const S = this.save; return JSON.stringify({ hill: this.hill.s, save: { task: S.task, tasksDone: S.tasksDone, flags: S.flags, crew: S.crew, crewDays: S.crewDays, feats: S.feats } }); }
+  restore(text: string): void { const { hill, save } = JSON.parse(text) as { hill: HillState; save: Partial<Save> }; this.save.hills[this.save.at] = hill; Object.assign(this.save, save); this.go(this.save.at); this.applyWeek(); this.tally(); }
+  /** Trades a lift for another kind on the same line. */
+  swapCost(id: number, kind: LiftKind): number { const h = this.hill, l = h.lift(id); if (!l) return 0; const k = LIFTS[kind], len = Math.hypot(l.a[0] - l.b[0], l.a[1] - l.b[1]); return Math.max(0, money((k.cost + k.per * len) * h.crowding(h.s.lifts.filter((x) => x.kind === kind).length, 1, 0.3) * h.mods.lift * h.mods.build) - h.refund(l)); }
+  swaps(id: number): { kind: LiftKind; cost: number; why: string }[] { const h = this.hill, l = h.lift(id); if (!l) return []; const len = Math.hypot(l.a[0] - l.b[0], l.a[1] - l.b[1]), at = LIFTS[l.kind].cost; return LIFT_KINDS.filter((k) => this.has(k) && LIFTS[k].cost > at).map((kind) => { const c = this.swapCost(id, kind); return { kind, cost: c, why: len > LIFTS[kind].max ? 'Too far for it' : len < LIFTS[kind].min ? 'Too short for it' : h.s.cash < c ? 'Not enough money yet' : '' }; }); }
+  swapLift(id: number, kind: LiftKind): boolean { const h = this.hill, l = h.lift(id), o = this.swaps(id).find((x) => x.kind === kind); if (!l || !o || o.why) return false; h.s.cash -= o.cost; l.paid += o.cost; l.kind = kind; l.born = h.stamp; h.rewire(); return true; }
 
   // ---- For the saved file ----
 

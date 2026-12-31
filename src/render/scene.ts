@@ -11,6 +11,8 @@ import type { GL } from './gl.ts';
 
 /** Buildings stand a little larger than life, so they read on a phone. */
 export const BIG = 1.3;
+/** How far below its point a grip hangs, in screen pixels. */
+export const GRIP = 46;
 const TAU = Math.PI * 2, TREES = ['fir0', 'fir1', 'fir2', 'fir3', 'larch', 'fir2'];
 export const JACKETS = [0xe2483d, 0xf2a93b, 0x2f9f8f, 0x3f6fc4, 0xe05c93, 0xf4d35e, 0x7a4fa3, 0x4fa3c7, 0xf07a3c, 0x5c9e4a, 0xd8d2f0, 0xc03050], PANTS = [0x2b3150, 0x6b4a3a, 0x3d4a6b, 0x8a3b3b, 0x4a5a48, 0xe8dcc0, 0x2f2f3f, 0x5a4a7a];
 /** Lift paint the player can choose, first the one everybody starts with. */
@@ -21,8 +23,8 @@ const SMOKE: Record<string, [number, number]> = { cocoa1: [-5, 24], cocoa2: [-5,
 export interface Ghost { kind: 'lift' | 'build'; ok: boolean; lift?: LiftKind; a?: Pt; b?: Pt; build?: string; at?: Pt; size?: number }
 export interface Draft { pts: Pt[]; half: number; grade: number[]; ok: boolean; warn: boolean }
 export interface Cam { x: number; y: number; z: number }
-export interface View { day: Day | null; mix: number; tod: number; gloom: number; fall: number; wind: number; draft: Draft | null; ghost: Ghost | null; slopes: number; rings: { x: number; y: number; on: number; label?: number }[]; pick: number; night: { guns: number[]; groom: number[] } | null; fresh: number; summer: number; calm: boolean; few: boolean }
-export const view0 = (): View => ({ day: null, mix: 1, tod: 0.9, gloom: 0, fall: 0, wind: 0.2, draft: null, ghost: null, slopes: 0, rings: [], pick: 0, night: null, fresh: 0, summer: 0, calm: false, few: false });
+export interface View { day: Day | null; mix: number; tod: number; gloom: number; fall: number; wind: number; draft: Draft | null; ghost: Ghost | null; slopes: number; rings: { x: number; y: number; on: number; label?: number }[]; grips: { x: number; y: number }[]; hint: Pt[]; pick: number; night: { guns: number[]; groom: number[] } | null; fresh: number; summer: number; calm: boolean; few: boolean }
+export const view0 = (): View => ({ day: null, mix: 1, tod: 0.9, gloom: 0, fall: 0, wind: 0.2, draft: null, ghost: null, slopes: 0, rings: [], grips: [], hint: [], pick: 0, night: null, fresh: 0, summer: 0, calm: false, few: false });
 interface Cable { lift: Lift; pts: { x: number; y: number; z: number; s: number }[]; len: number; nx: number; ny: number; ang: number; yaw: number; flip: boolean }
 interface Puff { x: number; y: number; z: number; vx: number; vz: number; r: number; g: number; t: number; life: number; c: number; a: number }
 export interface Keep { pic: string; x: number; y: number; scale?: number }
@@ -183,10 +185,10 @@ export class Scene {
   wear(k: Skier): Look { let l = this.looks.get(k.p.s); if (l) return l; if (this.looks.size > 3000) this.looks.clear(); const r = new Rng(k.p.s ^ 0x77), f = this.dress4(k.regular); const suit = k.k === 'racer', drab = k.k === 'veteran' && !f, j = f?.coat ?? (drab ? r.pick([0x7a6a4a, 0x5c6b4a, 0x8a5a44, 0x4a5a6b]) : k.k === 'learner' && r.chance(0.6) ? r.pick([0xf5b63a, 0xf08a3c]) : r.pick(JACKETS)); l = { a: j, b: suit ? j : r.pick(PANTS), c: f?.color ?? r.pick(JACKETS), scale: (k.kid ? 0.74 : 1) * (k.regular === 'tall' ? 1.5 : 1) }; this.looks.set(k.p.s, l); return l; }
   dress4: (id: string) => { coat: number; color: number } | null = () => null;
   private people(v: View, dt: number, on: (x: number, py: number) => boolean): void {
-    const S = this.sprites, t = this.t, day = v.day!, mix_ = v.mix, W2 = this.world, P = this.pics; for (const l of day.lifts.values()) l.queue.forEach((id, i) => { const k = day.skier(id)!; const row = Math.floor(i / 7), col = row % 2 ? 6 - (i % 7) : i % 7, side = l.lift.a[0] < W / 2 ? -1 : 1; k.arg = i; k.tx = l.lift.a[0] + side * (col * 8.5 + 3) * (i < 2 ? 0.4 : 1); k.ty = l.lift.a[1] + 13 + row * 11 + (i % 2) * 2; });
+    const S = this.sprites, t = this.t, day = v.day!, mix_ = v.mix, W2 = this.world, P = this.pics; for (const l of day.lifts.values()) l.queue.forEach((id, i) => { const k = day.skier(id)!; const row = Math.floor(i / 7), col = row % 2 ? 6 - (i % 7) : i % 7, side = l.lift.a[0] < W / 2 ? -1 : 1; k.qx = l.lift.a[0] + side * (col * 8.5 + 3) * (i < 2 ? 0.4 : 1); k.qy = l.lift.a[1] + 13 + row * 11 + (i % 2) * 2; });
     for (const k of day.sk) {
       if (k.st === 0 || k.st === DO.gone || k.st === DO.ride) continue; if (k.st === DO.inside) { k.seen = 0; continue; } const far = Math.abs(k.x - k.ox) + Math.abs(k.y - k.oy) > 40; let x = far ? k.x : lerp(k.ox, k.x, mix_), y = far ? k.y : lerp(k.oy, k.y, mix_);
-      const skis = k.st === DO.ski || k.st === DO.race || k.st === DO.torch; if (k.st === DO.queue) { x = k.tx; y = k.ty; }
+      const skis = k.st === DO.ski || k.st === DO.race || k.st === DO.torch; if (k.st === DO.queue) { x = k.qx; y = k.qy; }
       // Walkers and queuers glide to where the rules put them, so nobody ever jumps.
       let py = t.sy(x, y); if (!skis && k.st !== DO.down && this.time - k.seen < 0.5) { const e = 1 - Math.exp(-dt * 9), dx = x - k.vx, dy = py - k.vy; if (Math.hypot(dx, dy) < 240) { x = k.vx + dx * e; py = k.vy + dy * e; } }
       const mx = x - k.vx, my = py - k.vy, was = this.time - k.seen < 0.5; k.vx = x; k.vy = py; k.seen = this.time; if (!on(x, py) && !skis) continue; const look = this.wear(k), tag = this.tag(k); let name = '';
@@ -214,6 +216,10 @@ export class Scene {
   private over(v: View, on: (x: number, py: number) => boolean): void {
     const S = this.sprites, t = this.t, k = 1 / this.cam.z, beat = 0.5 + 0.5 * Math.sin(this.time * 4);
     for (const r of v.rings) { const py = t.sy(r.x, r.y); if (!on(r.x, py)) continue; const c = r.on > 1 ? 0x37b36a : r.on === 1 ? 0xf5c044 : 0xffffff, z = (r.on > 1 ? 46 : 38 + beat * 7) * k; S.mark(6, r.x, py, z * 1.9, z * 1.5, c, 0.3 + 0.18 * beat); S.mark(5, r.x, py, z, z * 0.72, c, 1, 0, 0.3); S.mark(4, r.x, py, 11 * k, 8 * k, 0xffffff, 0.95, 0, 0.7); }
+    // A dotted path to follow, with a light running along it.
+    v.hint.forEach((q, i) => { const py = t.sy(q[0], q[1]), go = (this.time * 7) % (v.hint.length + 8), near = Math.max(0, 1 - Math.abs(go - i) / 3); if (on(q[0], py)) { const w = (9 + near * 8) * k; S.mark(4, q[0], py, w + 5 * k, w * 0.8 + 5 * k, 0x26325a, 0.85, 0, 0.8); S.mark(4, q[0], py, w, w * 0.8, near > 0.1 ? 0xf5c044 : 0xffffff, 1, 0, 0.8); } });
+    // A grip hangs below the point it moves, so a finger never covers what it is placing.
+    for (const g of v.grips) { const py = t.sy(g.x, g.y), y = py + GRIP * k; S.line(g.x, py + 5 * k, g.x, y, 3.5 * k, 0x26325a, 0, 0); S.mark(4, g.x, y + 3 * k, 48 * k, 48 * k, 0x1a2344, 0.4, 0, 0.6); S.mark(4, g.x, y, 42 * k, 42 * k, 0x26325a, 1, 0, 0.93); S.mark(4, g.x, y, 35 * k, 35 * k, 0xf5c044, 1, 0, 0.93); S.mark(4, g.x - 5 * k, y - 7 * k, 13 * k, 9 * k, 0xffe9a8, 0.8, 0, 0.3); for (const d of [-1, 0, 1]) S.line(g.x - 7 * k, y + d * 5 * k, g.x + 7 * k, y + d * 5 * k, 2.2 * k, 0x26325a, 0, 0); }
     let n = 0; for (const p of this.pops) { p.t += 1 / 60; if (p.t > 1.25) continue; this.pops[n++] = p; const f = p.t / 1.25, py = t.sy(p.x, p.y) - (20 + f * 30) * Math.max(1, k * 0.62), sc = Math.max(0.55, k * 0.7) * (f < 0.12 ? f / 0.12 : 1); if (on(p.x, py)) S.push(p.pic, p.x + p.dx, py, 0, 0, { scale: sc, alpha: f > 0.7 ? (1 - f) / 0.3 : 1 }); } this.pops.length = n;
   }
 
