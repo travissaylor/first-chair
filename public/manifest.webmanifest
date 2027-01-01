@@ -1,0 +1,18 @@
+{
+  "name": "First Chair",
+  "short_name": "First Chair",
+  "description": "Draw the runs, hang the lifts, make the snow. Grow a rope tow and a cocoa shack into a whole mountain.",
+  "id": "/first-chair/",
+  "start_url": "/first-chair/",
+  "scope": "/first-chair/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#a9c9e8",
+  "theme_color": "#a9c9e8",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
