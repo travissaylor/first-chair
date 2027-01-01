@@ -1,6 +1,7 @@
 import { BUILDS, LIFTS, type BuildKind, type LiftKind } from './catalog.ts';
 import type { Game } from './game.ts';
 import type { Report } from './state.ts';
+import { num } from './words.ts';
 
 /** What the hill's good name brings. Every level opens something to buy, use or meet. */
 export type Gift = { id: string; icon: string; name: string; line: string };
@@ -25,7 +26,7 @@ const best = (n: number) => ({ text: `Welcome ${n} people in one day`, have: (g:
 export const PARTS: Part[] = [
   { cost: 0, ask: [{ ...runs(3, 0), text: 'Have 3 runs' }, best(38), lev(6)], done: 'The nursery slope is a proper little ski hill. People have started to say its name.', gift: 200 },
   { cost: 1100, ask: [{ text: 'Have a run 600 metres long', have: (g) => [Math.round(Math.min(600, Math.max(0, ...g.hill.s.runs.map((r) => g.hill.net.geo.get(r.id)!.len)))), 600] }, best(85), lev(13)], done: 'The larches are full of voices, and there is a queue for waffles. It is a good queue.', gift: 900 },
-  { cost: 11000, ask: [{ ...runs(4, 2), text: 'Have 4 runs from the Shoulder or above' }, best(150), { text: 'Average a joy of 68 in one day', have: (g) => [Math.min(68, g.hill.s.flags.joybest ?? 0), 68] }], done: 'From the Shoulder you can see four valleys. In all four, somebody is looking back.', gift: 5000 },
+  { cost: 11000, ask: [{ ...runs(4, 2), text: 'Have 4 runs from the Shoulder up' }, best(150), { text: 'Average a joy of 68 in one day', have: (g) => [Math.min(68, g.hill.s.flags.joybest ?? 0), 68] }], done: 'From the Shoulder you can see four valleys. In all four, somebody is looking back.', gift: 5000 },
   { cost: 52000, ask: [{ text: 'Hold a race or a parade with a mark of 60', have: (g) => [Math.min(60, Math.max(g.hill.s.flags.racebest ?? 0, g.hill.s.flags.paradeBest ?? 0)), 60] }, best(210), lev(29)], done: 'They used to say nobody would ever ski the Bowl. They say it now while queueing to ski the Bowl.', gift: 16000 },
   { cost: 165000, ask: [{ text: 'Join the Summit to the village without a break', have: (g) => [g.topToBottom() ? 1 : 0, 1] }, best(300), lev(37)], done: 'One rope tow, a cocoa shack, and a hill nobody had heard of. Look at it now.', gift: 60000 },
 ];
@@ -41,11 +42,11 @@ export const TASKS: TaskKind[] = [
   day('hearts', 'heart', (n) => `Earn ${n} hearts in one day`, (g) => step(Math.max(30, (last(g)?.hearts ?? 20) * 1.12)), (r) => r.hearts, () => 1),
   day('joy', 'glad', (n) => `Send people home with a joy of ${n}`, (g) => { const j = usual(g, 'j') || 55; return j > 74 ? 0 : Math.max(55, Math.min(76, Math.round(j + 3))); }, (r) => r.joy, () => 1),
   day('queue', 'queue', (n) => `Keep the average wait under ${n} seconds`, (g) => { const q = last(g)?.queue ?? 0; return q < 5 ? 0 : Math.max(4, Math.floor(q * 0.75)); }, (r, g) => (r.queue < (g.save.task?.want ?? 0) ? g.save.task!.want : 0), (g) => ((last(g)?.queue ?? 0) > 9 ? 3 : 0.8)),
-  day('net', 'coin', (n) => `Clear $${n} in one day`, (g) => step(Math.max(80, usual(g, 'n') * 1.15)), (r) => r.net, () => 0.9),
-  day('meals', 'food', (n) => `Sell food worth $${n} in one day`, (g) => ((last(g)?.food ?? 0) < 15 ? 0 : step(last(g)!.food * 1.12)), (r) => r.food, () => 0.8),
+  day('net', 'coin', (n) => `Clear $${num(n)} in one day`, (g) => step(Math.max(80, usual(g, 'n') * 1.15)), (r) => r.net, () => 0.9),
+  day('meals', 'food', (n) => `Sell food worth $${num(n)} in one day`, (g) => ((last(g)?.food ?? 0) < 15 ? 0 : step(last(g)!.food * 1.12)), (r) => r.food, () => 0.8),
   day('falls', 'bandage', (n) => `A day with fewer than ${n} falls`, (g) => { const f = last(g)?.falls ?? 0; return f < 9 ? 0 : Math.floor(f * 0.8); }, (r, g) => (r.falls < (g.save.task?.want ?? 0) ? g.save.task!.want : 0), (g) => ((last(g)?.falls ?? 0) > 20 ? 1.6 : 0.4)),
-  day('new', 'letter', (n) => `Welcome ${n} people who have never been before`, (g) => step(Math.max(12, (last(g)?.newcomers ?? 10) * 1.08)), (r) => r.newcomers, () => 0.5),
-  day('grew', 'up', (n) => `Send ${n} people home better than they came`, (g) => { const v = last(g)?.grew ?? 0; return v < 4 ? 0 : step(v * 1.1); }, (r) => r.grew, () => 0.8),
+  day('new', 'letter', (n) => `Welcome ${n} people who are new here`, (g) => step(Math.max(12, (last(g)?.newcomers ?? 10) * 1.08)), (r) => r.newcomers, () => 0.5),
+  day('grew', 'up', (n) => `Send ${n} people home better skiers`, (g) => { const v = last(g)?.grew ?? 0; return v < 4 ? 0 : step(v * 1.1); }, (r) => r.grew, () => 0.8),
   count('runs', 'run', (n) => `Draw ${n === 1 ? 'your first run' : `run number ${n}`}`, (g) => g.hill.s.runs.length + 1, (g) => g.hill.s.runs.length, (g) => (g.hill.s.runs.length < g.hill.s.parts * 4 ? 1.5 : 0.4), 'run'),
   count('lift', 'lift', (n) => `Build lift number ${n}`, (g) => (g.hill.s.lifts.length < g.hill.s.parts * 2 + 1 ? g.hill.s.lifts.length + 1 : 0), (g) => g.hill.s.lifts.length, (g) => ((last(g)?.queue ?? 0) > 10 ? 2 : 0.7), 'lift'),
   count('build', 'house', (n) => `Have ${n} buildings`, (g) => (g.hill.s.builds.length < 26 ? g.hill.s.builds.length + 1 : 0), (g) => g.hill.s.builds.length, () => 1.3, 'build'),

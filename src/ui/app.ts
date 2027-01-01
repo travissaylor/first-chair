@@ -45,7 +45,7 @@ export class App {
     this.scene.setHill(g.hill, true); this.dress(); this.home(true); this.fresh();
   }
   /** The same journey, on other ground or in another season. */
-  load2(): void { this.epoch++; this.tool = null; this.sel = null; this.undos = []; this.follow = 0; this.drawCard(); this.phase = 'evening'; this.scene.setHill(this.game.hill, true); this.dress(); this.shown = this.game.hill.s.cash; this.home(true); this.save(); this.fresh(); this.after(() => this.flush(), 900); }
+  load2(): void { this.epoch++; this.sheet = null; this.closed = null; this.drawSheet(); this.input.drop(); this.tool = null; this.sel = null; this.undos = []; this.follow = 0; this.drawCard(); this.phase = 'evening'; this.scene.setHill(this.game.hill, true); this.dress(); this.shown = this.game.hill.s.cash; this.home(true); this.save(); this.fresh(); this.after(() => this.flush(), 900); }
   /** Things that stand in the village because of what has been done, and how large the village has grown. */
   dress(): void {
     const { scene, game: g } = this; scene.homes = Math.min(16, 2 + Math.floor(g.hill.s.level / 2.6)); scene.dress4 = (id) => (REG[id] ? { coat: REG[id].face.coat, color: REG[id].face.color } : null);
@@ -207,7 +207,7 @@ export class App {
     const { view: v, scene: s, game: g } = this; if (this.dirty && !this.held) { const d = this.dirty; this.dirty = 0; if (d & 2) this.drawHud(); if (d & 1 && this.tool) { this.el.tool.replaceChildren(h('div.paper', null, this.tool.card())); const b = this.el.bar.querySelector('.buy'); if (b) { b.classList.toggle('off', !this.tool.can()); } } }
     if (this.phase === 'night') { this.nightT += dt; if (this.nightT > this.nightFor) this.morning(); } if (this.phase === 'day' && g.day) this.play(dt); this.moveCam(dt); this.live(dt);
     const d = this.phase === 'day' ? g.day : null, wx = g.hill.today; v.day = d; v.mix = this.paused ? 1 : Math.min(1, this.acc); v.calm = settings.calm; v.few = settings.few; v.summer += ((g.hill.s.summer ? 1 : 0) - v.summer) * Math.min(1, dt * 1.5); const dark = !!g.hill.mods.dark, tod = dark && !g.hill.s.summer ? 0.985 : this.phase === 'night' ? 0.985 : d ? skyAt(d.t, d.evening, dark) : g.hill.s.summer ? 0.42 : this.tool || this.phase === 'title' ? 0.79 : 0.83; v.tod = this.phase === 'night' || Math.abs(tod - v.tod) > 0.5 ? tod : v.tod + (tod - v.tod) * Math.min(1, dt * (d ? 8 : 2.4));
-    const gl = d ? g.hill.gloom() : 0.05; v.gloom += (gl - v.gloom) * Math.min(1, dt * 1.6); if (this.phase !== 'night') { const f = d && wx.snow > 0 ? Math.min(1, wx.snow / 22) : 0; v.fall += (f - v.fall) * Math.min(1, dt); if (v.fall < 0.01) v.fall = 0; } v.wind = Math.min(1, (d ? wx.wind : 1.5) / 8);
+    v.nature = g.peak?.twists[0] ?? ''; const gl = d ? g.hill.gloom() : 0.05; v.gloom += (gl - v.gloom) * Math.min(1, dt * 1.6); if (this.phase !== 'night') { const f = d && wx.snow > 0 ? Math.min(1, wx.snow / 22) : 0; v.fall += (f - v.fall) * Math.min(1, dt); if (v.fall < 0.01) v.fall = 0; } v.wind = Math.min(1, (d ? wx.wind : 1.5) / 8);
     v.rings = []; v.grips = []; v.hint = []; v.ghost = null; v.draft = null; v.slopes = 0; v.pick = this.sel?.kind === 'skier' ? this.sel.id : 0; this.tool?.show(v); this.mark(v); s.frame(dt, v); if (this.saveSoon && (this.saveSoon -= dt) <= 0) this.save();
     this.sound.mood({ phase: g.hill.s.summer ? 'summer' : this.phase, crowd: d ? d.crowd() : 0, wind: v.wind, lifts: g.hill.s.lifts.length, speed: this.paused ? 0 : this.speed, tod: v.tod, busy: this.sheet || this.slides.length ? 1 : 0 });
   }

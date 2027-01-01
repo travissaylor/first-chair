@@ -7,7 +7,10 @@ const GROUND = `
 uniform sampler2D uNorm,uHoriz,uStroke,uTracks,uMask; uniform vec4 uGround; uniform vec3 uRes; uniform float uSlopes;
 vec3 bare(vec2 p,float s,float n1,float n2){
   vec3 fall=mix(vec3(.60,.52,.33),vec3(.42,.42,.27),smoothstep(.35,.65,n1)); fall=mix(fall,vec3(.45,.36,.27),smoothstep(.58,.75,n2));
-  vec3 green=mix(vec3(.47,.66,.31),vec3(.33,.54,.29),smoothstep(.3,.7,n1)); green=mix(green,vec3(.68,.74,.36),smoothstep(.6,.8,n2));
+  vec3 green=mix(vec3(.47,.66,.31),vec3(.33,.54,.29),smoothstep(.3,.7,n1)); 
+  // Three turned and differently sized layers, so that no patch of meadow is ever seen twice.
+  float m1=texture(uNoise,mat2(.81,.59,-.59,.81)*p*.0031+.21).g, m2=texture(uNoise,mat2(.42,-.91,.91,.42)*p*.0073+.57).r, m3=texture(uNoise,mat2(-.68,.73,-.73,-.68)*p*.0011).b, mm=m1*.45+m2*.25+m3*.5;
+  green=mix(green,vec3(.63,.71,.35),smoothstep(.56,.78,mm)*.8); green=mix(green,vec3(.27,.47,.27),smoothstep(.56,.36,mm)*.55);
   vec2 c=floor(p/5.); float h=hash(c); vec2 o=fract(p/5.)-.5-(vec2(hash(c+7.),hash(c+3.))-.5)*.6;
   float fl=step(.88,h)*smoothstep(.17,.1,length(o*vec2(1.,1.5)))*smoothstep(.45,.6,n1)*uGround.w; vec3 fc=h>.96?vec3(.98,.82,.34):h>.92?vec3(.95,.95,.98):vec3(.82,.52,.75);
   return mix(mix(fall,green,uGround.w)*(.84+.34*s),fc,fl);
@@ -139,7 +142,7 @@ export class World {
     const vao = gl.createVertexArray()!; gl.bindVertexArray(vao); buffer(gl, pos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); buffer(gl, idx, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null); this.grid = { vao, n: idx.length };
     const nm = new Uint8Array(cols * rows * 4), hz = new Uint8Array(cols * rows * 4), H = t.h, at = (r: number, c: number) => H[clamp(r, 0, rows - 1) * cols + clamp(c, 0, cols - 1)];
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const i = (r * cols + c) * 4, z = at(r, c), x = t.x0 + c * CELL, y = r * CELL, gx = (at(r, c + 1) - at(r, c - 1)) / (2 * CELL) + 0.055 * noise(x / 23, y / 23, 5) + 0.05 * noise(x / 11, y / 17, 6), gy = (at(r + 1, c) - at(r - 1, c)) / (2 * CELL) + 0.055 * noise(x / 23, y / 23, 7);
+      const i = (r * cols + c) * 4, z = at(r, c), x = t.x0 + c * CELL, y = r * CELL, gx = (at(r, c + 1) - at(r, c - 1)) / (2 * CELL) + drift(x, y, 5), gy = (at(r + 1, c) - at(r - 1, c)) / (2 * CELL) + drift(x, y, 8);
       const n = Math.hypot(gx, gy, 1), round = (at(r - 3, c) + at(r + 3, c) + at(r, c - 3) + at(r, c + 3)) / 4 - z;
       nm[i] = (-gx / n * 0.5 + 0.5) * 255; nm[i + 1] = (-gy / n * 0.5 + 0.5) * 255; nm[i + 2] = clamp(1 - round / 26, 0, 1) * 255; nm[i + 3] = clamp(t.steep(x, y) / 1.6) * 255;
       for (let k = 0; k < 2; k++) { const dir = k ? 1 : -1; let best = 0; for (let j = 1; j < 26; j++) { const d = j < 10 ? j : 10 + (j - 10) * 2.4, zz = at(Math.round(r + d * 0.22), Math.round(c + dir * d)); const s = (zz - z) / (d * CELL); if (s > best) best = s; } hz[i + k] = (best / Math.hypot(best, 1)) * 255; }
@@ -192,6 +195,10 @@ export class World {
     if (this.nseg) { gl.useProgram(this.trackP.p); gl.uniform2f(this.trackP.u.uSpan, W, this.terrain.len); gl.bindVertexArray(this.segVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.segBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.segs, 0, this.nseg * 5); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nseg); this.nseg = 0; }
     gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
+}
+/** Small wind-blown bumps. The layers are turned against each other so no grid shows on flat snow. */
+function drift(x: number, y: number, k: number): number {
+  return 0.042 * noise((x * 0.82 + y * 0.57) / 37, (y * 0.82 - x * 0.57) / 24, k) + 0.036 * noise((x * 0.34 - y * 0.94) / 21, (y * 0.34 + x * 0.94) / 29, k + 1) + 0.022 * noise((x * 0.97 + y * 0.26) / 13, (y * 0.97 - x * 0.26) / 13, k + 2);
 }
 /** Four tiling noises in one sheet: large, medium, fine, and pure grain. */
 function noiseSheet(): Uint8Array {

@@ -23,8 +23,8 @@ const SMOKE: Record<string, [number, number]> = { cocoa1: [-5, 24], cocoa2: [-5,
 export interface Ghost { kind: 'lift' | 'build'; ok: boolean; lift?: LiftKind; a?: Pt; b?: Pt; build?: string; at?: Pt; size?: number }
 export interface Draft { pts: Pt[]; half: number; grade: number[]; ok: boolean; warn: boolean }
 export interface Cam { x: number; y: number; z: number }
-export interface View { day: Day | null; mix: number; tod: number; gloom: number; fall: number; wind: number; draft: Draft | null; ghost: Ghost | null; slopes: number; rings: { x: number; y: number; on: number; label?: number }[]; grips: { x: number; y: number }[]; hint: Pt[]; pick: number; night: { guns: number[]; groom: number[] } | null; fresh: number; summer: number; calm: boolean; few: boolean }
-export const view0 = (): View => ({ day: null, mix: 1, tod: 0.9, gloom: 0, fall: 0, wind: 0.2, draft: null, ghost: null, slopes: 0, rings: [], grips: [], hint: [], pick: 0, night: null, fresh: 0, summer: 0, calm: false, few: false });
+export interface View { day: Day | null; mix: number; tod: number; gloom: number; nature: string; fall: number; wind: number; draft: Draft | null; ghost: Ghost | null; slopes: number; rings: { x: number; y: number; on: number; label?: number }[]; grips: { x: number; y: number }[]; hint: Pt[]; pick: number; night: { guns: number[]; groom: number[] } | null; fresh: number; summer: number; calm: boolean; few: boolean }
+export const view0 = (): View => ({ day: null, mix: 1, tod: 0.9, gloom: 0, nature: '', fall: 0, wind: 0.2, draft: null, ghost: null, slopes: 0, rings: [], grips: [], hint: [], pick: 0, night: null, fresh: 0, summer: 0, calm: false, few: false });
 interface Cable { lift: Lift; pts: { x: number; y: number; z: number; s: number }[]; len: number; nx: number; ny: number; ang: number; yaw: number; flip: boolean }
 interface Puff { x: number; y: number; z: number; vx: number; vz: number; r: number; g: number; t: number; life: number; c: number; a: number }
 export interface Keep { pic: string; x: number; y: number; scale?: number }
@@ -136,7 +136,7 @@ export class Scene {
     const { gl, hill, t, cam, sprites: S } = this; this.time += dt; const Z = cam.z * this.dpr * this.quality, cw = (gl.canvas as HTMLCanvasElement).width, ch = (gl.canvas as HTMLCanvasElement).height;
     if (this.ver !== hill.version || Math.abs(this.green - v.summer) > 0.02) { this.green = v.summer; this.build(); this.stripAt = 0; } this.draftStrip(v.draft);
     let moving = false; for (const [id, f] of this.reveal) if (f < 1) { this.reveal.set(id, Math.min(1, f + dt * (v.calm ? 3 : 0.75))); moving = true; } this.stripAt -= dt; if (this.stripAt <= 0 || moving) { this.strips(); this.stripAt = v.day ? 1.6 : 1e9; } if (this.fast !== hill.s.day) { this.fast = hill.s.day; }
-    const m = (this.light = mood(v.tod, v.gloom)), s = hill.s, open = s.parts < t.shape.parts.length ? t.edge[s.parts] : 0, cover = v.summer > 0 ? lerp(clamp(0.35 + s.cover / 46), 0.0, v.summer) : clamp(0.42 + s.cover / 62);
+    const m = (this.light = mood(v.tod, v.gloom, v.nature)), s = hill.s, open = s.parts < t.shape.parts.length ? t.edge[s.parts] : 0, cover = v.summer > 0 ? lerp(clamp(0.35 + s.cover / 46), 0.0, v.summer) : clamp(0.42 + s.cover / 62);
     const f: Frame = { cam: [cam.x, cam.y, (2 * Z) / cw, (-2 * Z) / ch], res: [cw, ch, 1 / Z], time: v.calm ? this.time * 0.3 : this.time, mist: open, light: m, ground: [cover, 0, 0, v.summer], slopes: v.slopes };
     S.begin(); const x0 = cam.x - this.w / 2 / cam.z - 60, x1 = cam.x + this.w / 2 / cam.z + 60, y0 = cam.y - this.h / 2 / cam.z - 70, y1 = cam.y + this.h / 2 / cam.z + 90, on = (x: number, py: number) => x > x0 && x < x1 && py > y0 && py < y1; this.dyn.length = 0;
     this.trees(dt, on); this.liftsNow(v, on); if (v.day) this.people(v, dt, on); this.nightWork(v, dt, on); this.puffing(dt, v, on);
