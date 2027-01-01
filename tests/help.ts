@@ -5,7 +5,8 @@ import type { Report } from '../src/sim/state.ts';
 
 /** A new game with its first run drawn. */
 export function started(seed = 7): Game {
-  const g = Game.fresh(seed), way = wayDown(g.hill, g.hill.s.lifts[0].b, 0.7);
+  const g = Game.fresh(seed),
+    way = wayDown(g.hill, g.hill.s.lifts[0].b, 0.7);
   if (!way || !g.hill.addRun(way, 1)) throw new Error('no way down');
   return g;
 }
