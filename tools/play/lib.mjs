@@ -1,8 +1,8 @@
 // Drives the real page with real touches, the way a thumb would.
 import { chromium, webkit } from 'playwright';
 export const URL0 = process.env.PLAY_URL ?? 'http://localhost:5220/first-chair/';
-export const SIZES = { phone: [390, 844], small: [360, 640], side: [844, 390], laptop: [1366, 768], tablet: [820, 1180] };
-export async function open({ size = 'phone', engine = 'chromium', dpr = 2, touch = size !== 'laptop', save = null, query = '?photo', throttle = 0 } = {}) {
+export const SIZES = { phone: [390, 844], small: [360, 640], side: [844, 390], laptop: [1366, 768], tablet: [820, 1180], card: [1200, 630] };
+export async function open({ size = 'phone', engine = 'chromium', dpr = 2, touch = size !== 'laptop' && size !== 'card', save = null, query = '?photo', throttle = 0 } = {}) {
   const b = engine === 'webkit' ? await webkit.launch() : await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), [width, height] = SIZES[size], ctx = await b.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch && engine === 'chromium' }), page = await ctx.newPage(), errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); }); page.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack ?? '').split('\n')[1] ?? ''}`));
   if (save) await page.addInitScript((s) => { if (!sessionStorage.getItem('put')) { sessionStorage.setItem('put', '1'); localStorage.setItem('firstchair.a', s); localStorage.removeItem('firstchair.b'); } }, save);

@@ -45,7 +45,7 @@ void main(){
   } else {
     vec3 v=vec3(k.xy*2.-1.,0.); v.x*=vFlip; v.z=sqrt(max(0.,1.-dot(v.xy,v.xy))); n=vec3(v.x,-v.y*SP+v.z*CP,v.y*CP+v.z*SP); // right, front, up
     float br=texture(uNoise,vPlan*.013+vQ*.09).g, nd=dot(n,uSun)/max(.35,uSun.z+.25); l=smoothstep(-.15,1.05,nd*.9+(br-.5)*.4); l*=1.-lowsh*.9; l=mix(l,.5+(n.z-.5)*.35,uGloom*.8);
-    float cap=smoothstep(-.06,.10,n.z*.9+(br-.5)*.7-mix(1.25,.18,snow)+(vPage==1?-.06:.1)+smoothstep(20.,60.,vUp)*.12)*step(.02,snow); vec3 rm=ramp(l);
+    float cap=smoothstep(-.06,.10,n.z*.9+(br-.5)*.7-mix(1.25,vPage==1?.5:.42,snow)+(vPage==1?-.06:.1)+smoothstep(20.,60.,vUp)*.12)*step(.02,snow); vec3 rm=ramp(l);
     vec3 body=al*rm*1.1*(vPage==1?1.:1.04), white=ramp(clamp(l+.1,0.,1.)); o=vec4(mix(body,white,cap),1.); o.rgb+=mix(al,vec3(.9),cap)*lamp(mk.gba)*(.4+.6*max(0.,n.y));
     float em=k.b*(vPage==2?1.:0.); o.rgb=mix(o.rgb,mix(vec3(1.,.66,.26),vec3(1.,.88,.50),smoothstep(.45,.95,k.b)),min(1.,em*1.3)*uLamps*(1.-cap)*vC1.r); 
   }

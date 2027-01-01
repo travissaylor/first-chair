@@ -25,7 +25,7 @@ export const ring = (f: number, size: number, ...kids: Kid[]): HTMLElement => { 
 
 /** Holds the screen together: what phase it is, what the fingers are doing, and what is written down. */
 export class App {
-  game!: Game; view: View = view0(); phase: Phase = 'title'; tool: Tool | null = null; sel: Sel | null = null; speed = 1; paused = false; made = 0; runWidth = 1; sheet: { name: string; arg: unknown } | null = null; input: Input; skipping = false; hurt = false; lost = false;
+  game!: Game; view: View = view0(); phase: Phase = 'title'; tool: Tool | null = null; sel: Sel | null = null; speed = 1; paused = false; made = 0; runWidth = 1; sheet: { name: string; arg: unknown } | null = null; input: Input; skipping = false; hurt = ''; lost = false;
   private undos: { mark: string; label: string }[] = []; private slides: Slide[] = []; private acc = 0; private logged = 0; private nightT = 0; private nightFor = 0; private dirty = 0; private goal: Cam | null = null; private vx = 0; private vy = 0; private shown = 0; private saveT = 0; private saveSoon = 0; private pathVer = ''; private path: Pt[] = []; private cashEl: HTMLElement | null = null; private crowdEl: HTMLElement | null = null; private sunEl: HTMLElement | null = null; private last = { crowd: -1, sun: -1, face: '' }; private epoch = 0; private popT = 0; private slow = 0; private frames = 0; private spent = 0; private follow = 0; private sheetTop = 0; private closed: (() => void) | null = null; private press = 0;
   private readonly el: Record<'hud' | 'tool' | 'bar' | 'card' | 'sheet' | 'slide' | 'toast' | 'over' | 'tip', HTMLElement>;
   constructor(readonly scene: Scene, readonly sound: Sound, readonly keeper: Keeper, readonly root: HTMLElement, stage: HTMLElement) {
@@ -59,7 +59,7 @@ export class App {
   /** Leaves the title behind and carries on wherever this game was. */
   start(): void {
     this.wake(); askToKeep(); const g = this.game, first = !g.hill.s.runs.length && g.save.days === 0; this.phase = g.day ? 'day' : 'evening'; this.el.over.replaceChildren(); this.sound.play('open'); this.home(); this.fresh(); if (g.news.length) this.flush(); else if (g.save.letter && !g.day) this.flush(); if (first) { this.setTool(new RunTool(this)); this.firstLook(); }
-    if (this.hurt) { this.hurt = false; this.say('The newest save was damaged, so this is the one before it'); }
+    if (this.hurt) { this.say(this.hurt); this.hurt = ''; }
   }
   private firstLook(): void { const l = this.game.hill.s.lifts[0]; if (!l) return; const p = this.scene.t.sy(...l.b), q = this.scene.t.sy(...l.a), s = this.scene; this.goal = { x: 625, y: (p + q) / 2 + 30, z: Math.min(1.22, (s.h - this.pads().t - this.pads().b - 40) / (q - p + 110)) }; }
 

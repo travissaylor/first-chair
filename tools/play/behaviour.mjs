@@ -68,6 +68,92 @@ const PARTS = {
   async year() {
     const t = await go(saved('late')); for (let i = 0; i < 4 && !(await t.ev(() => app.game.hill.s.summer)); i++) { await t.ev(() => app.open()); await t.page.waitForFunction(() => app.phase === 'day', null, { timeout: 9000 }); await t.tap('.skip'); await t.page.waitForSelector('.sheet.report', { timeout: 40000 }); await t.wait(150); await t.tap('.report footer .go'); await t.wait(250); await t.clear(); } ok(await t.ev(() => app.game.hill.s.summer), 'summer arrives'); await t.wait(1600); await t.shot(`${size}-summer`); await t.tap('.big'); await t.wait(300); await t.shot(`${size}-summer-sheet`); const n = await t.ev(() => app.game.save.flags.projects ?? 0); await t.ev(() => { app.game.hill.s.cash = 1e6; app.redraw(); }); await t.wait(100); await t.tap('.summer .thing >> nth=0'); ok((await t.ev(() => app.game.save.flags.projects)) === n + 1, 'a summer job is done'); await t.tap('.summer footer .go'); await t.wait(1300); await t.clear(); const g = await game(t); ok(g.day === 1 && g.phase === 'evening' && !(await t.ev(() => app.game.hill.s.summer)), 'and winter begins again'); return t;
   },
+  /** A game can be carried away and brought back, started again, and survives a damaged copy. */
+  async saves() {
+    const t = await go(saved('mid'));
+    const again = async () => {
+      await t.page.reload();
+      await t.page.waitForFunction(() => globalThis.app && document.getElementById('load').hidden, null, { timeout: 60000 });
+      await t.wait(200);
+    };
+    const facts = () => t.ev(() => [app.game.save.days, app.game.hill.s.cash, app.game.hill.s.runs.length].join());
+    await t.tap('.round.gear, [aria-label="Settings"]');
+    await t.tap('.set:has-text("Move your game")');
+    const mine = await t.page.locator('textarea[readonly]').inputValue();
+    const before = await facts();
+    await t.page.locator('textarea:not([readonly])').fill(mine.slice(0, -40));
+    await t.tap('.sheet footer .go');
+    ok((await facts()) === before && (await game(t)).sheet === 'settings', 'half a game is refused, and nothing is lost');
+    await t.page.locator('textarea:not([readonly])').fill(saved('early'));
+    await t.tap('.sheet footer .go');
+    await t.wait(400);
+    const other = await facts();
+    ok(other !== before, 'another game is brought in', `${before} to ${other}`);
+    await again();
+    ok((await facts()) === other, 'and it is still there after a reload');
+    await t.tap('.play');
+    await t.wait(900);
+    await t.clear();
+    await t.tap('.round.gear, [aria-label="Settings"]');
+    await t.tap('.set:has-text("Move your game")');
+    await t.page.locator('textarea:not([readonly])').fill(mine);
+    await t.tap('.sheet footer .go');
+    await t.wait(400);
+    ok((await facts()) === before, 'the first game comes back whole');
+
+    // The newest copy is cut short, as if the phone died while writing it.
+    await t.ev(() => app.save());
+    await t.ev(() => app.save());
+    await t.ev(() => {
+      const at = (k) => Number(localStorage.getItem(k).split('.')[2]);
+      const k = at('firstchair.a') > at('firstchair.b') ? 'firstchair.a' : 'firstchair.b';
+      globalThis.app.lost = true;
+      localStorage.setItem(k, localStorage.getItem(k).slice(0, 900));
+    });
+    await again();
+    ok((await facts()) === before, 'a damaged save falls back to the last good one');
+    await t.ev(() => {
+      globalThis.app.lost = true;
+      for (const k of ['firstchair.a', 'firstchair.b']) localStorage.setItem(k, 'FC1.zzz.5.{"broken":');
+    });
+    await again();
+    ok((await facts()) === before, 'with both damaged, the second store still has it');
+
+    await t.tap('.play');
+    await t.wait(900);
+    await t.clear();
+    await t.tap('.round.gear, [aria-label="Settings"]');
+    await t.tap('.set.danger');
+    ok((await facts()) === before, 'one tap on Start again only asks');
+    await t.tap('.set.danger');
+    await t.wait(500);
+    ok((await facts()).startsWith('0,'), 'the second tap starts again');
+    await again();
+    ok((await facts()).startsWith('0,'), 'and the old game does not creep back');
+    await t.tap('.play');
+    await t.wait(700);
+    ok((await game(t)).tool === 'run', 'the new game begins with the pencil in hand');
+    return t;
+  },
+  /** Without a connection, from the built page only. */
+  async offline() {
+    const t = await start({ save: saved('mid') });
+    await t.page.waitForFunction(async () => (await navigator.serviceWorker.ready).active?.state === 'activated', null, { timeout: 30000 });
+    await t.page.reload();
+    await t.page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+    await t.ctx.setOffline(true);
+    await t.page.reload();
+    await t.page.waitForFunction(() => globalThis.app && document.getElementById('load').hidden, null, { timeout: 60000 });
+    await t.tap('.play');
+    await t.wait(900);
+    await t.clear();
+    await t.tap('.big');
+    await t.wait(300);
+    await t.tap('.sheet footer .go');
+    await t.page.waitForFunction(() => app.phase === 'day' && app.game.day.t > 40, null, { timeout: 15000 });
+    ok(true, 'the game loads and plays with no connection');
+    return t;
+  },
 };
-for (const p of which === 'all' ? Object.keys(PARTS) : which.split(',')) { console.log(`— ${p} (${size}, ${engine})`); let t = null; try { t = await PARTS[p](); ok(!t.errors.length, 'no errors on the page', t.errors.slice(0, 3).join(' | ')); } catch (e) { ok(false, `${p} stopped`, e.message.split('\n')[0]); await now?.shot(`stop-${p}-${size}-${engine}`).catch(() => {}); t = now; } await t?.close().catch(() => {}); }
+for (const p of which === 'all' ? Object.keys(PARTS).filter((p) => p !== 'offline') : which.split(',')) { console.log(`— ${p} (${size}, ${engine})`); let t = null; try { t = await PARTS[p](); ok(!t.errors.length, 'no errors on the page', t.errors.slice(0, 3).join(' | ')); } catch (e) { ok(false, `${p} stopped`, e.message.split('\n')[0]); await now?.shot(`stop-${p}-${size}-${engine}`).catch(() => {}); t = now; } await t?.close().catch(() => {}); }
 console.log(bad ? `${bad} FAILED` : 'all good'); process.exit(bad ? 1 : 0);

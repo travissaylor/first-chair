@@ -17,10 +17,16 @@ const SLOTS = ['firstchair.a', 'firstchair.b'];
 /** Two copies, written in turn, so a write that is cut short can never cost more than a few minutes. */
 export class Keeper {
   private turn = 0; failed = false; constructor(private readonly shelf: Shelf) { const a = read(shelf.get(SLOTS[0])), b = read(shelf.get(SLOTS[1])); this.turn = (a?.at ?? 0) > (b?.at ?? 0) ? 1 : 0; }
-  /** The newest copy that is whole. `hurt` says that a newer one was damaged. */
-  load(): (Read & { hurt: boolean }) | null { const raw = SLOTS.map((k) => this.shelf.get(k)), all = raw.map(read), good = all.filter((x): x is Read => !!x).sort((a, b) => b.at - a.at); return good.length ? { ...good[0], hurt: raw.some((t, i) => !!t && !all[i]) } : null; }
+  /** Every copy that is whole, newest first. */
+  good(): Read[] { return SLOTS.map((k) => read(this.shelf.get(k))).filter((x): x is Read => !!x).sort((a, b) => b.at - a.at); }
+  /** The newest copy that is whole. `hurt` says that another one was damaged. */
+  load(): (Read & { hurt: boolean }) | null { const good = this.good(); return good.length ? { ...good[0], hurt: SLOTS.some((k) => !!this.shelf.get(k) && !read(this.shelf.get(k))) } : null; }
   any(): boolean { return SLOTS.some((k) => !!this.shelf.get(k)); }
   keep(text: string): boolean { const ok = this.shelf.set(SLOTS[this.turn], text); if (ok) this.turn ^= 1; this.failed = !ok; return ok; }
   clear(): void { for (const k of SLOTS) this.shelf.set(k, ''); }
 }
-export const openGame = (r: Read): Game => new Game(r.save);
+/** The first of these copies that the game can really open. Nothing at all if none can. */
+export function openFirst(copies: Read[]): { game: Game; nth: number } | null {
+  for (const [nth, r] of copies.entries()) try { return { game: new Game(r.save), nth }; } catch { /* try an older one */ }
+  return null;
+}
