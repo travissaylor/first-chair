@@ -270,7 +270,6 @@ export class Hill {
     const k = LIFTS[kind],
       len = Math.hypot(a[0] - b[0], a[1] - b[1]),
       rise = this.t.at(...b) - this.t.at(...a),
-      part = Math.max(this.t.part(...a), this.t.part(...b)),
       cost =
         kind === 'rope' && !this.s.lifts.length
           ? 0
@@ -283,7 +282,6 @@ export class Hill {
       all = { len, rise, cost },
       stop = (why: string) => ({ ok: false, why, ...all });
     if (!this.opened(...a) || !this.opened(...b)) return stop('That part is not open yet');
-    void part;
     if (a[0] < 30 || a[0] > W - 30 || b[0] < 30 || b[0] > W - 30) return stop('That is outside your land');
     if (rise < 12) return stop('The top must be higher than the bottom');
     if (len < k.min) return stop('Too short');
@@ -426,7 +424,7 @@ export class Hill {
       x: Math.round(x),
       y: Math.round(y),
       level: 1,
-      opt: Math.min(BUILDS[kind].opts.length - 1, 0),
+      opt: 0,
       born: this.stamp,
       paid: q.cost,
     };

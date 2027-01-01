@@ -192,13 +192,12 @@ export function face(f: Face, size = 64, mood = 0.6, bg = '#bcd8ec'): string {
     .replace(/\.0+(?=\D)/g, '')}</g></svg>`;
 }
 /** A face for a passer-by, from their seed and what they wear. */
-export function anyone(seed: number, coat: number, hat: number, kind: string, sk: number): Face {
+export function anyone(seed: number, coat: number, hat: number, kind: string): Face {
   const r = new Rng(seed ^ 0x3c5a),
     old = kind === 'veteran',
     young = kind === 'park' || kind === 'learner' ? r.chance(0.35) : r.chance(0.06),
     age = old ? 3 : young ? 0 : r.int(2) + 1,
     bare = kind === 'sightseer';
-  void sk;
   return {
     skin: r.int(5),
     hair: old

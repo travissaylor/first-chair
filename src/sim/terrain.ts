@@ -77,10 +77,8 @@ export class Terrain {
       const up = i * 5;
       let slope = 0.02;
       for (let k = 0; k < s.parts.length; k++) {
-        const a = starts[k],
-          b = a + s.parts[k].len;
+        const a = starts[k];
         slope += (s.parts[k].slope - (k ? s.parts[k - 1].slope : 0.02)) * smooth(a - 45, a + 45, up);
-        void b;
       }
       // Pitches and benches: a real hill never falls evenly.
       const wave = up < s.base ? 0 : 1 + 0.42 * noise(up / 110, 3.7, s.seed) + 0.2 * noise(up / 47, 9.1, s.seed + 5);

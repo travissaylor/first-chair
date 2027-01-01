@@ -111,7 +111,7 @@ export function card(app: App, sel: Sel): HTMLElement | null {
     return box(
       who
         ? portrait(k.regular, 62, mood)
-        : h('i.face', { html: face(anyone(k.p.s, look.a ?? 0, look.c ?? 0, k.k, k.p.sk), 62, mood) }),
+        : h('i.face', { html: face(anyone(k.p.s, look.a ?? 0, look.c ?? 0, k.k), 62, mood) }),
       name,
       `${KIND[k.k].name}. ${k.k === 'sightseer' ? 'Here for the view' : SKILL[Math.min(4, Math.floor(k.p.sk))]}`,
       h(

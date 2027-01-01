@@ -22,6 +22,9 @@ describe('saved games', () => {
     finish(g);
     const b = new Game(read(write(g))!.save);
     expect(state(b)).toBe(state(g));
+    // Closing the game before the evening's news has been read must not lose it.
+    expect(g.news.length).toBeGreaterThan(0);
+    expect(b.news).toEqual(g.news);
   });
   for (const name of ['early', 'mid', 'late'])
     it(`from the first version still open and play on (${name})`, () => {

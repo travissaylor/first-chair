@@ -1,5 +1,5 @@
 import { CELL, FRONT, SIDE, W, clamp, type Terrain } from '../sim/terrain.ts';
-import { fbm, noise } from '../sim/rng.ts';
+import { noise } from '../sim/rng.ts';
 import { bind, buffer, program, target, texture, type GL, type Prog, type Target } from './gl.ts';
 import { COMMON, MIST } from './glsl.ts';
 
@@ -523,6 +523,5 @@ function noiseSheet(): Uint8Array {
       d[i + 2] = tile(x, y, 16, 40) * 255;
       d[i + 3] = (noise(x, y, 60) * 0.5 + 0.5) * 255;
     }
-  void fbm;
   return d;
 }

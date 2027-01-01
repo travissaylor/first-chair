@@ -1,7 +1,7 @@
 import { BUILDS, LIFTS, type LiftKind } from '../sim/catalog.ts';
 import { DO, OPEN, type Day, type Skier } from '../sim/day.ts';
 import type { Hill } from '../sim/hill.ts';
-import { HALVES, inWay, nearest, pointAt, standing, type Build, type Geo, type Lift, type Run } from '../sim/layout.ts';
+import { HALVES, inWay, nearest, pointAt, standing, type Build, type Lift, type Run } from '../sim/layout.ts';
 import { Rng, mix } from '../sim/rng.ts';
 import { CP, FRONT, SP, W, clamp, lerp, smooth, type Pt, type Terrain } from '../sim/terrain.ts';
 import { mood, type Mood } from './light.ts';
@@ -195,7 +195,6 @@ export class Scene {
   private lastDraft = '';
   private lamps: { x: number; y: number; r: number; k: number }[] = [];
   private smokes: { x: number; y: number; py: number }[] = [];
-  private kindle = new Map<number, number>();
   constructor(
     readonly gl: GL,
     images: HTMLImageElement[],
@@ -345,9 +344,7 @@ export class Scene {
     const name = `${b.kind}${b.level}`,
       p = this.pics[name],
       y = b.y,
-      py = this.t.sy(b.x, b.y),
-      born = this.kindle.get(b.id);
-    void born;
+      py = this.t.sy(b.x, b.y);
     if (!p) return;
     items.push({ y: y + 4, tree: -1, p, x: b.x, py, k: { snow: clamp(cover + 0.12), scale: BIG } });
     const r = BUILDS[b.kind].size;
@@ -512,7 +509,7 @@ export class Scene {
     for (const r of hill.s.runs) {
       const g = hill.net.geo.get(r.id);
       if (!g || (this.reveal.get(r.id) ?? 1) < 1) continue;
-      out.push(this.strip(r, g));
+      out.push(this.strip(r));
     }
     this.world.setRuns(out);
     const pend = [...this.reveal]
@@ -522,15 +519,14 @@ export class Scene {
     if (!this.lastDraft || pend.length)
       this.world.setRuns(
         pend.map((r) => {
-          const g = hill.net.geo.get(r.id)!,
-            n = Math.max(2, Math.floor(r.pts.length * (this.reveal.get(r.id) ?? 1))),
-            s = this.strip(r, g);
+          const n = Math.max(2, Math.floor(r.pts.length * (this.reveal.get(r.id) ?? 1))),
+            s = this.strip(r);
           return { ...s, pts: r.pts.slice(0, n), grade: () => 0 };
         }),
         true,
       );
   }
-  private strip(r: Run, g: Geo): Strip {
+  private strip(r: Run): Strip {
     const n = r.snow,
       k = n.d.length,
       L = r.pts.length,
@@ -545,7 +541,6 @@ export class Scene {
           b = Math.min(k - 1, a + 1),
           u = f - a,
           m = (v: number[]) => v[a] + (v[b] - v[a]) * u;
-        void g;
         return [clamp(m(n.d) / 24) * cv, m(n.g) * cv, clamp(m(n.b) * 1.25), clamp(m(n.f) / 18), m(n.i), m(n.s)];
       },
     };
@@ -696,7 +691,6 @@ export class Scene {
     const { sdata, sbits, sy, stree, sn } = this;
     let di = 0;
     const dyn = this.dyn;
-    void sbits;
     for (let i = 0; i < sn; i++) {
       while (di < dyn.length && dyn[di].y < sy[i]) dyn[di++].go();
       const o = i * FL,

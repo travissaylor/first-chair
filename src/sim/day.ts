@@ -828,7 +828,7 @@ export class Day {
   // ---- Inside ----
 
   private arriveInside(k: Skier, b: Build): void {
-    const { rng, h } = this,
+    const { rng } = this,
       food = b.kind === 'cocoa' || b.kind === 'waffle' || b.kind === 'lodge';
     if (food && !this.room(b)) {
       this.feel(k, 'full', -1.6);
@@ -839,8 +839,7 @@ export class Day {
     k.st = DO.inside;
     k.inside = b.id;
     this.load.set(b.id, (this.load.get(b.id) ?? 0) + 1);
-    const lv = b.level,
-      o = BUILDS[b.kind].opts[b.opt].id;
+    const o = BUILDS[b.kind].opts[b.opt].id;
     k.x = b.x;
     k.y = b.y;
     const T: Partial<Record<BuildKind, number>> = {
@@ -856,8 +855,6 @@ export class Day {
       band: 3,
     };
     k.t = this.t + Math.round((T[b.kind] ?? 2) * HZ * rng.range(0.8, 1.25));
-    void lv;
-    void h;
   }
   private leaveInside(k: Skier): void {
     const { h } = this,
@@ -1349,7 +1346,6 @@ export class Day {
         ((h.run(r.legs[0].run)?.half ?? 23) * r.len * 0.00042);
       if (busy > 0.75) this.feel(k, 'crowd', -Math.min(3.6, (busy - 0.6) * 2 * KIND[k.k].likes.crowd));
       if (same > 3) this.feel(k, 'same', -Math.min(2.4, (same - 3) * 0.6));
-      void u;
       this.runJoy.set(r.legs[0].run, (this.runJoy.get(r.legs[0].run) ?? 0) + 1);
       if (d > -0.45 && d < 0.95 && k.fell < 2) {
         const g = 0.017 * (k.p.sk < 1 ? 1.35 : 1) * (k.hist.includes(-9002) ? 1.35 : 1) * h.mods.learn;

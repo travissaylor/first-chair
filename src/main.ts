@@ -59,15 +59,13 @@ async function boot(): Promise<void> {
       'The mountain could not be drawn',
       'This browser has WebGL turned off, or is too old for it. A newer browser, or the same one after a restart, should do it.',
     );
+  // The newest copy that opens, from either place.
   const keeper = new Keeper(shelf),
-    some = keeper.any(),
-    whole = !keeper.load()?.hurt;
-  let got = openFirst(keeper.good()),
-    hurt = some && (!got || got.nth > 0 || !whole);
-  if (!got) {
-    const m = read(await mirrored());
-    if (m) got = openFirst([m]);
-  }
+    second = read(await mirrored()),
+    copies = [...keeper.good(), ...(second ? [second] : [])].sort((a, b) => b.at - a.at),
+    got = openFirst(copies),
+    hurt = keeper.any() && (!got || got.nth > 0 || (!second && !!keeper.load()?.hurt));
+  keeper.last = copies[0]?.at ?? 0;
   const pics = loadImages((p) => tell(0.08 + p * 0.62)),
     font = document.fonts.load('40px Chair').catch(() => null),
     im = new Image();

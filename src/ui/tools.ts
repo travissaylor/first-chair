@@ -208,10 +208,8 @@ export class RunTool implements Tool {
       }
     }
   }
-  tap(x: number, y: number): void {
+  tap(): void {
     if (!this.raw.length) this.app.say('Start on a gold ring, or on a run you already have');
-    void x;
-    void y;
   }
   show(v: View): void {
     v.slopes = 1;

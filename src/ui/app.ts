@@ -1304,7 +1304,12 @@ export class App {
     this.saveSoon = 0;
     if (this.lost || !this.game || (this.phase === 'title' && !this.game.save.days && !this.game.hill.s.runs.length))
       return;
-    const text = write(this.game);
+    // Cards still waiting to be read are written down with the rest.
+    const g = this.game,
+      unread = this.slides.flatMap((s) => s.news ?? []);
+    g.news.unshift(...unread);
+    const text = write(g, this.keeper.stamp());
+    g.news.splice(0, unread.length);
     const was = this.keeper.failed;
     if (!this.keeper.keep(text) && !was) this.say('This device has no room to save. Copy your game from Settings');
     void mirror(text);

@@ -39,11 +39,18 @@ const SLOTS = ['firstchair.a', 'firstchair.b'];
 /** Two copies, written in turn, so a write that is cut short can never cost more than a few minutes. */
 export class Keeper {
   private turn = 0;
+  /** When the newest known copy was written. */
+  last = 0;
   failed = false;
   constructor(private readonly shelf: Shelf) {
     const a = read(shelf.get(SLOTS[0])),
       b = read(shelf.get(SLOTS[1]));
     this.turn = (a?.at ?? 0) > (b?.at ?? 0) ? 1 : 0;
+    this.last = Math.max(a?.at ?? 0, b?.at ?? 0);
+  }
+  /** The time for the next copy. Always later than the last one, even if the clock has been set back. */
+  stamp(): number {
+    return (this.last = Math.max(Date.now(), this.last + 1));
   }
   /** Every copy that is whole, newest first. */
   good(): Read[] {

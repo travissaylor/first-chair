@@ -57,6 +57,8 @@ export interface Save {
   tips: string[];
   seen: Record<string, number>;
   report: Report | null;
+  /** What has happened and has not been read yet. */
+  news?: News[];
   letter: string;
   letters: Record<string, number>;
   spells: { fx: Fx; until: number; from: string }[];
@@ -174,6 +176,7 @@ export class Game {
   private snap = '';
   private lands = new Map<number, Terrain>();
   constructor(readonly save: Save) {
+    this.news = save.news?.slice() ?? [];
     this.go(save.at);
     if (save.phase === 'day' && save.live) this.resume();
     else if (save.phase === 'day') save.phase = 'evening';
@@ -386,7 +389,6 @@ export class Game {
         1,
         Math.round(h.fairAll(s.day, g) * { fair: 0.98, dear: 1.15, cheap: 0.72, hand: 1 }[s.orders.fare]),
       );
-    if (s.week === 'rest') s.groom = [...s.groom];
     const o = h.has('waffle');
     if (this.hasCrew('kitchen') && o) {
       const k = BUILDS.waffle.opts[o.opt].id;
@@ -1333,7 +1335,6 @@ export class Game {
     h.s.cash -= o.cost;
     l.paid += o.cost;
     l.kind = kind;
-    l.born = h.stamp;
     h.rewire();
     return true;
   }
@@ -1347,9 +1348,9 @@ export class Game {
       const hills = S.hills.slice();
       const { hill, reg } = JSON.parse(this.snap) as { hill: HillState; reg: Save['reg'] };
       hills[S.at] = hill;
-      return { ...S, hills, reg, live: { inputs: this.day.inputs.slice(), t: this.day.t } };
+      return { ...S, hills, reg, news: this.news.slice(), live: { inputs: this.day.inputs.slice(), t: this.day.t } };
     }
-    return S;
+    return { ...S, news: this.news.slice() };
   }
 }
 export { BUILDS, EVENTS, LIFTS, OPEN, REG, CREW, type BuildKind, type LiftKind };

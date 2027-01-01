@@ -659,6 +659,28 @@ const PARTS = {
     await t.wait(400);
     ok((await facts()) === before, 'the first game comes back whole');
 
+    // Good news nobody has read yet, and then the phone is put away for good.
+    await t.ev(() => {
+      const text = 'The top is open.';
+      app.game.news.push({ kind: 'part', title: 'Well done', text, icon: 'peak' });
+      app.flush();
+    });
+    await t.page.waitForSelector('.slide:has-text("The top is open.")');
+    await again();
+    await t.tap('.play');
+    await t.page.waitForSelector('.slide:has-text("The top is open.")', { timeout: 5000 }).catch(() => null);
+    ok(
+      (await t.page.locator('.slide:has-text("The top is open.")').count()) === 1,
+      'news that was not read is told again',
+    );
+    await t.wait(600);
+    await t.clear();
+    await t.ev(() => app.save());
+    await again();
+    await t.tap('.play');
+    await t.wait(900);
+    ok((await t.page.locator('.slide').count()) === 0, 'and news that was read is not');
+
     // The newest copy is cut short, as if the phone died while writing it.
     await t.ev(() => app.save());
     await t.ev(() => app.save());

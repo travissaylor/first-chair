@@ -96,6 +96,11 @@ describe('building', () => {
     const now = h.s.lifts.find((q) => q.a[0] === a[0] && q.a[1] === a[1])!;
     expect(now.kind).toBe(to);
     expect(LIFTS[now.kind].cost).toBeGreaterThan(0);
+    // An old lift does not become new by being traded: taking it down still pays back only a part.
+    now.born = -9;
+    const other = g.swaps(now.id).find((x) => !x.why)!.kind;
+    expect(g.swapLift(now.id, other)).toBeTruthy();
+    expect(h.refund(now)).toBeLessThan(now.paid * 0.5);
   });
 });
 
