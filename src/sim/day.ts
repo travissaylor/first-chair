@@ -60,7 +60,10 @@ export class Day {
       const k = new Skier(id++, r.p, r.fresh); k.regular = r.who ?? ''; const early = k.k === 'racer' || k.k === 'powder' ? 0.6 : k.k === 'park' ? 1.35 : 1, at = r.inn ? rng.range(0, 50) : boat ? Math.floor(rng.next() * 3) * 230 + rng.range(10, 60) : clamp((10 + 240 * Math.abs(rng.bell()) + rng.range(0, 110)) * early, 4, 520); k.leave = OPEN - (k.k === 'learner' ? rng.range(80, 420) : k.k === 'family' ? rng.range(40, 360) : k.k === 'sightseer' ? rng.range(200, 560) : rng.range(-40, 260)); k.x = W / 2 + rng.range(-60, 60) - 150; k.y = h.t.len + 104 + rng.range(-6, 10); if (r.inn) k.spent = -1; this.byId.set(k.id, k); this.sk.push(k); this.arrivals.push({ t: Math.floor(at), k }); if (r.fresh) this.newcomers++; this.present.add(cls(r.p.k, r.p.sk));
       if (k.k === 'family') k.kid = rng.chance(0.55);
     }
-    this.arrivals.sort((a, b) => a.t - b.t || a.k.id - b.k.id); for (const a of this.arrivals) a.k.st = 0;
+    this.arrivals.sort((a, b) => a.t - b.t || a.k.id - b.k.id);
+    // On the very first morning somebody is already waiting at the door.
+    if (!s.days && !s.peak && this.arrivals.length) { const early = this.arrivals[0].t - 2; for (const a of this.arrivals.slice(0, 5)) { a.t = Math.max(2, a.t - early); a.k.x += 90; } }
+    for (const a of this.arrivals) a.k.st = 0;
     const open = s.lifts.some((l) => this.lifts.get(l.id)!.on); if (!open) for (const a of this.arrivals) a.k.leave = 0;
   }
 
