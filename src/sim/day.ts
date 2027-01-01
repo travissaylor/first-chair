@@ -211,6 +211,7 @@ export class Day {
   race: Race | null = null;
   parade: { run: number; n: number; out: number; mark: number } | null = null;
   shutLoaded = new Set<number>();
+  private rung = false;
   readonly evening: boolean;
   end = OPEN;
   queueWait = 0;
@@ -1072,6 +1073,18 @@ export class Day {
       }
     }
   }
+  /** The summit bell greets the first chair of the day to reach the top. If nobody has gone that high after a while, the highest lift in use will do. */
+  private ring(l: LiftRun): void {
+    const late = this.t > OPEN * 0.3;
+    for (const q of this.lifts.values()) if (q.on && (!late || q.rides) && q.lift.b[1] < l.lift.b[1]) return;
+    this.rung = true;
+    this.log.push({ t: this.t, id: 'bell', x: l.lift.b[0], y: l.lift.b[1] });
+    for (const k of this.sk)
+      if (k.st && k.st !== DO.gone) {
+        k.joy = clamp(k.joy + 3, 0, 100);
+        k.cheer = 30;
+      }
+  }
   private turn(l: LiftRun): void {
     const L = LIFTS[l.lift.kind],
       v = l.on ? L.speed * DT * this.h.mods.speed * (l.held ? 0.12 : 1) : 0,
@@ -1085,6 +1098,7 @@ export class Day {
       if (c.p >= l.len) {
         l.cars.splice(i, 1);
         const end = c.dir > 0 ? l.lift.b : l.lift.a;
+        if (c.dir > 0 && this.h.mods.bell && !this.rung) this.ring(l);
         for (const id of c.who) {
           const k = this.byId.get(id)!;
           k.x = end[0] + this.rng.range(-6, 6);

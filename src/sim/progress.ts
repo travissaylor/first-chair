@@ -47,9 +47,23 @@ export const LEVELS: Gift[][] = [
   [T('crew3', 'hat', 'Old crew', 'People who have worked here three seasons know things nobody taught them.')],
   [T('film', 'eye', 'A film about you', 'Everyone wants to see the place for themselves.')],
   [L('tram')],
-  [T('bell', 'bell', 'The summit bell', 'It rings when the first chair of the day reaches the top.')],
-  [T('book', 'book', 'A guidebook', 'You are in it. Page one.')],
-  [T('star40', 'star', 'A star on the map', 'Sailors use it, they say. There is no sea.')],
+  [
+    T(
+      'bell',
+      'bell',
+      'The summit bell',
+      'It rings when the first chair of the day reaches the top, and everyone on the hill smiles.',
+    ),
+  ],
+  [T('book', 'book', 'A guidebook', 'You are in it. Page one. Strangers arrive with the corner folded down.')],
+  [
+    T(
+      'star40',
+      'star',
+      'A star on the map',
+      'Every good day is talked about a little more. Sailors use it, they say. There is no sea.',
+    ),
+  ],
 ];
 export const TOP = 60;
 export const giftsAt = (l: number): Gift[] =>
@@ -60,10 +74,11 @@ export const giftsAt = (l: number): Gift[] =>
 const AT = new Map<string, number>();
 LEVELS.forEach((g, i) => g.forEach((x) => AT.set(x.id, i)));
 export const levelOf = (id: string): number => AT.get(id) ?? 1;
-/** Hearts needed to reach a level. Tuned with the computer players, so something opens every seven or eight minutes. */
+/** Hearts needed to reach a level. Tuned with the computer players. The last ten on the first mountain are a longer climb. */
 export const heartsFor = (l: number): number => {
-  const n = l - 1;
-  return n <= 0 ? 0 : Math.round((24 * Math.pow(n, 1.18) + 0.07 * Math.pow(n, 3.5)) / 5) * 5;
+  const n = l - 1,
+    climb = 42 * Math.pow(Math.max(0, n - 28), 2);
+  return n <= 0 ? 0 : Math.round((24 * Math.pow(n, 1.18) + 0.07 * Math.pow(n, 3.5) + climb) / 5) * 5;
 };
 
 /** The five parts of a mountain. Finish what one is about, and the way to the next opens. */
@@ -136,7 +151,7 @@ export const PARTS: Part[] = [
     ask: [
       { text: 'Join the Summit to the village without a break', have: (g) => [g.topToBottom() ? 1 : 0, 1] },
       best(300),
-      lev(37),
+      lev(40),
     ],
     done: 'One rope tow, a cocoa shack, and a hill nobody had heard of. Look at it now.',
     gift: 60000,

@@ -74,7 +74,8 @@ export class Player {
   private news(): void {
     for (const n of this.g.news.splice(0)) {
       if (n.kind === 'task') continue;
-      const k = `${n.kind}:${n.id ?? n.title}`;
+      // Every chapter of a regular's story is a new one, though the name on it is the same.
+      const k = `${n.kind}:${n.kind === 'beat' ? n.text : (n.id ?? n.title)}`;
       if (!this.seen.has(k)) {
         this.seen.add(k);
         this.note(`${n.kind}: ${n.title}`);
@@ -111,8 +112,8 @@ export class Player {
     }
     return false;
   }
-  /** Builds the best lift that can be paid for, where it reaches the most. */
-  lift(kinds?: LiftKind[], keep = 0): boolean {
+  /** Builds the best lift that can be paid for, where it reaches the most. It can be told to end in a part of the hill or above. */
+  lift(kinds?: LiftKind[], keep = 0, part = 0): boolean {
     const h = this.h,
       s = h.s,
       H = s.history.slice(-6),
@@ -126,7 +127,7 @@ export class Player {
     for (const k of list) {
       const i = LIFTS[k];
       if (i.cost + i.per * i.min > s.cash - keep) continue;
-      let best: { a: Pt; b: Pt; v: number } | null = null;
+      const found: { a: Pt; b: Pt; v: number }[] = [];
       const bases: Pt[] = [];
       for (let x = 170; x <= 1050; x += 80) bases.push([x, h.net.baseY + 26]);
       for (const q of h.net.hubs)
@@ -146,8 +147,9 @@ export class Player {
       for (let n = 0; n < 220; n++) {
         const a = this.r.pick(bases),
           dy = this.r.range(i.min, i.max),
-          b: Pt = [a[0] + this.r.range(-0.35, 0.35) * dy, Math.max(topY + 26, a[1] - dy)],
-          q = h.quoteLift(k, a, b);
+          b: Pt = [a[0] + this.r.range(-0.35, 0.35) * dy, Math.max(topY + 26, a[1] - dy)];
+        if (part && h.t.part(...b) < part) continue;
+        const q = h.quoteLift(k, a, b);
         if (!q.ok || q.cost > s.cash - keep) continue;
         const apart = Math.min(400, ...s.lifts.map((l) => Math.hypot(l.b[0] - b[0], l.b[1] - b[1]))),
           reach = h.t.part(...b),
@@ -157,8 +159,14 @@ export class Player {
             reach * 0.8 +
             (a[1] > h.net.baseY ? 0.9 : 0) -
             (q.cost / Math.max(200, s.cash)) * 0.5;
-        if (!best || v > best.v) best = { a, b, v };
+        found.push({ a, b, v });
       }
+      found.sort((a, b) => b.v - a.v);
+      // Nobody with care puts a lift where there is no way down from the top.
+      const best =
+        this.style === 'careless' || this.style === 'repeater'
+          ? found[0]
+          : found.slice(0, 5).find((c) => [1.6, 2.4].some((w) => wayDown(h, c.b, w)));
       if (best) {
         h.addLift(k, best.a, best.b);
         this.secs += TIME.lift;
@@ -205,6 +213,22 @@ export class Player {
     if (!b || b.c > this.s.cash - keep) return false;
     this.h.upgrade(b.x.id);
     this.secs += TIME.small;
+    return true;
+  }
+  /** Trades an old lift for a better one where that adds the most seats for the money. */
+  swap(keep = 0): boolean {
+    const g = this.g,
+      rate = (k: LiftKind) => (LIFTS[k].seats / LIFTS[k].gap) * Math.sqrt(LIFTS[k].speed);
+    let best: { id: number; kind: LiftKind; v: number } | null = null;
+    for (const l of this.s.lifts)
+      for (const o of g.swaps(l.id)) {
+        if (o.why || o.cost > this.s.cash - keep) continue;
+        const ways = this.h.net.hubs.find((q) => q.top.some((t) => t.id === l.id))?.starts.length ?? 0,
+          v = ((rate(o.kind) - rate(l.kind)) * (1 + Math.min(4, ways))) / Math.sqrt(o.cost + 200);
+        if (v > 0 && (!best || v > best.v)) best = { id: l.id, kind: o.kind, v };
+      }
+    if (!best || !g.swapLift(best.id, best.kind)) return false;
+    this.secs += TIME.small * 2;
     return true;
   }
   private once(k: string, gap = 3): boolean {
@@ -275,8 +299,13 @@ export class Player {
     add((r?.queue ?? 0) > 7 || load > 0.9 ? 3 + load : s.lifts.length < s.parts * 1.6 ? 0.9 : 0, 'lift', () =>
       this.lift(undefined, floor),
     );
-    const top = Math.max(0, ...s.lifts.map((l) => h.t.part(...l.b)));
-    if (top < s.parts - 1) add(4, 'reach', () => this.lift(undefined, floor * 0.6));
+    const ex = this.style === 'expert',
+      wait = r?.queue ?? 0;
+    if (wait > (ex ? 5 : 9)) add((ex ? 3.4 : 2.4) + wait / 10, 'swap', () => this.swap(floor));
+    const top = Math.max(0, ...s.lifts.map((l) => h.t.part(...l.b))),
+      // Past this many, one more line down only makes the hill harder to look after.
+      plenty = s.runs.length > s.parts * (ex ? 4 : 8) + 4;
+    if (top < s.parts - 1) add(4, 'reach', () => this.lift(undefined, floor * 0.6, ex ? 0 : s.parts - 1));
     const long = g.partDone() ? undefined : g.part.ask.find((a) => /metres long/.test(a.text)),
       short = long?.have(g);
     if (short && short[0] < short[1])
@@ -288,6 +317,21 @@ export class Player {
           for (const w of [0.9, 1.4, 0.6]) {
             const p = wayDown(h, l.b, w);
             if (p && h.quoteRun(p, 1).len >= short[1] && h.addRun(p, 1)) {
+              this.secs += TIME.run;
+              return true;
+            }
+          }
+        return false;
+      });
+    const upper = g.partDone() ? undefined : g.part.ask.find((a) => /runs (from|that)/.test(a.text)),
+      few = upper?.have(g);
+    if (few && few[0] < few[1])
+      add(3.2, 'upper', () => {
+        const high = s.lifts.filter((l) => h.t.part(...l.b) >= s.parts - 1).map((l) => l.b);
+        for (const b of high.sort(() => this.r.next() - 0.5))
+          for (const w of [1.4, 2.2, 0.9, 2.9]) {
+            const p = wayDown(h, b, w);
+            if (p && h.addRun(p, 1)) {
               this.secs += TIME.run;
               return true;
             }
@@ -306,18 +350,21 @@ export class Player {
               return true;
             }
           }
-        return false;
+        // No line works from up there, so try another lift to the top.
+        return this.lift(undefined, floor, s.parts - 1);
       });
     const mixN = [0.7, 1.5, 2.4, 3.2],
       cnt = mixN.map((_, i) => s.runs.filter((x) => h.net.geo.get(x.id)!.label === i).length),
       least = [0, 1, 2, 3]
         .filter((i) => i <= s.parts)
         .sort((a, b) => cnt[a] * [1, 1, 1.3, 2.4][a] - cnt[b] * [1, 1, 1.3, 2.4][b])[0];
-    add(s.runs.length < 3 ? 6 : 1.1 + N('same') * 3 + N('crowd') * 3 - s.runs.length / (s.parts * 7), 'run', () =>
-      this.run(mixN[least], can('wide') && least < 2 && s.cash > 600 ? 2 : 1),
+    add(
+      plenty ? 0 : s.runs.length < 3 ? 6 : 1.1 + N('same') * 3 + N('crowd') * 3 - s.runs.length / (s.parts * 7),
+      'run',
+      () => this.run(mixN[least], can('wide') && least < 2 && s.cash > 600 ? 2 : 1),
     );
-    add(N('hard') * 4, 'easy', () => this.run(0.6));
-    add(N('dull') * 4, 'steep', () => this.run(2.2 + s.parts * 0.2) || this.run(1.6));
+    if (!plenty) add(N('hard') * 4, 'easy', () => this.run(0.6));
+    if (!plenty) add(N('dull') * 4, 'steep', () => this.run(2.2 + s.parts * 0.2) || this.run(1.6));
     add(N('stuck') * 5, 'easy2', () => this.run(0.7));
     const food = s.builds.reduce(
         (a, b) => a + (['cocoa', 'waffle', 'lodge'].includes(b.kind) ? (BUILDS[b.kind].serve ?? 0) * b.level : 0),
@@ -337,7 +384,7 @@ export class Player {
       N('cold') * 5,
       'warm',
       () =>
-        (h.s.builds.filter((b) => b.kind === 'fire').length < 5 && this.build('fire', floor, true)) ||
+        (h.s.builds.filter((b) => b.kind === 'fire').length < (ex ? 9 : 5) && this.build('fire', floor, true)) ||
         this.build('waffle', floor, true),
     );
     if (N('kit') > 0 || !has('rental')) add(3, 'rental', () => this.build('rental', floor));
@@ -422,7 +469,9 @@ export class Player {
       return;
     }
     const ex = this.style === 'expert';
-    s.price = Math.max(1, Math.round(fair * (ex ? 0.9 : 0.95)));
+    // When renown is all that is left to earn, an expert prices for happy people and not for money.
+    const fame = ex && s.parts > 4 && g.part.ask.every((a) => /renown/.test(a.text) || a.have(g)[0] >= a.have(g)[1]);
+    s.price = Math.max(1, Math.round(fair * (fame ? 0.75 : ex ? 0.9 : 0.95)));
     if (!g.hasCrew('groom')) {
       s.groom = g.pickGroom().filter((id) => !(guess.snow > 8 && h.net.geo.get(id)!.hard > 1.6));
     }
