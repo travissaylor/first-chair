@@ -45,20 +45,19 @@ const PICTURES = {
     return t;
   },
   async draw() {
-    const t = await start('phone', 'mid');
-    await t.ev(() => app.home(true));
+    const t = await start('phone', 'early');
     await t.tap('.tool >> nth=0');
-    await t.wait(300);
+    await t.wait(1200);
     const line = await t.ev(() => {
-      const H = app.game.hill,
-        s = app.scene;
-      const tops = H.s.lifts.map((l) => l.b).sort((a, b) => a[1] - b[1]);
-      const [x, y] = tops[0],
-        out = [];
-      for (let i = 0; i <= 24; i++) out.push(s.toScreen(x + Math.sin(i / 3.4) * 70 + i * 3, y + 14 + i * 15));
+      const l = app.game.hill.s.lifts[0],
+        s = app.scene,
+        [a, b] = [s.toScreen(...l.b), s.toScreen(...l.a)],
+        out = [a];
+      for (let i = 1; i <= 24; i++)
+        out.push([a[0] - Math.sin((i / 24) * Math.PI * 1.15) * 110, a[1] + ((b[1] - a[1] + 40) * i) / 24 + 46]);
       return out;
     });
-    await t.drag(line.filter((p) => p[1] < 640));
+    await t.drag(line);
     await t.wait(500);
     await keep(t, 'draw');
     return t;
