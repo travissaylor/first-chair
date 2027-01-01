@@ -739,6 +739,9 @@ export class App {
         this.scene.pop(e.x, e.y, 'check');
         this.say(`Patrol has opened ${this.game.hill.run(e.v ?? 0)?.name ?? 'a run'}`);
         this.sound.play('bell', 0.6);
+      } else if (e.id === 'bell') {
+        this.scene.pop(e.x, e.y - 30, 'bell');
+        this.sound.play('bell');
       } else if (e.id === 'lamps') {
         this.sound.play('lamps');
         this.say('The lamps are on');

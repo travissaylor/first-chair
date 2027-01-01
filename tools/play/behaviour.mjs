@@ -724,7 +724,12 @@ const PARTS = {
       { timeout: 30000 },
     );
     await t.page.reload();
-    await t.page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+    // Leaving while the pictures are still coming would cancel them, and that is not what this is about.
+    await t.page.waitForFunction(
+      () => navigator.serviceWorker.controller && globalThis.app && document.getElementById('load').hidden,
+      null,
+      { timeout: 30000 },
+    );
     await t.ctx.setOffline(true);
     await t.page.reload();
     await t.page.waitForFunction(() => globalThis.app && document.getElementById('load').hidden, null, {

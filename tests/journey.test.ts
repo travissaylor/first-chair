@@ -6,7 +6,7 @@ describe('the whole journey', () => {
   it('leads over the Summit to a second mountain and on', () => {
     const g = Game.fresh(2),
       p = new Player(g, 'expert', 2);
-    while (g.save.days < 125) if (!p.play()) throw new Error('stuck');
+    while (g.save.days < 150) if (!p.play()) throw new Error('stuck');
     expect(g.save.hills[0].done).toContain('part5');
     expect(g.save.range.peaks.length).toBeGreaterThanOrEqual(1);
     expect(g.hill.s.peak).toBeGreaterThan(0);

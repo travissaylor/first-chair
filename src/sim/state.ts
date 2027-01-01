@@ -178,6 +178,7 @@ export interface Mods {
   baseLots?: number;
   boats?: boolean;
   lodge?: boolean;
+  bell?: boolean;
   start: number;
   crowdCap: number;
 }

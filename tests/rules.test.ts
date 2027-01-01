@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIFTS } from '../src/sim/catalog.ts';
 import { Game } from '../src/sim/game.ts';
 import { wayDown } from '../src/sim/pathfind.ts';
+import { levelOf } from '../src/sim/progress.ts';
 import { finish, started } from './help.ts';
 
 describe('building', () => {
@@ -132,6 +133,20 @@ describe('a day', () => {
     }
     expect(g.hill.s.debt).toBeGreaterThan(0);
     expect(g.hill.s.runs.length).toBe(1);
+  });
+  it('rings the summit bell once, and only on a hill that has earned it', () => {
+    const rings = (known: number): number => {
+      const g = started();
+      g.save.flags.known = known;
+      g.refresh();
+      g.openDay();
+      let n = 0;
+      while (!g.day!.over) g.day!.step();
+      for (const e of g.day!.log) if (e.id === 'bell') n++;
+      return n;
+    };
+    expect(rings(levelOf('bell') - 1)).toBe(0);
+    expect(rings(levelOf('bell'))).toBe(1);
   });
   it('sends everyone home in the end', () => {
     const g = started();

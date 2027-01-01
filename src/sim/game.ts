@@ -263,6 +263,9 @@ export class Game {
     for (const p of PROJECTS) if (s.flags[`p:${p.id}`]) p.mod(m);
     if (l >= levelOf('posters')) m.reach *= 1.12;
     if (l >= levelOf('film')) m.reach *= 1.14;
+    if (l >= levelOf('bell')) m.bell = true;
+    if (l >= levelOf('book')) m.reach *= 1.1;
+    if (l >= levelOf('star40')) m.hearts *= 1.08;
     if (s.summer) {
       m.build *= 0.8;
     }
