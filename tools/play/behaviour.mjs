@@ -23,7 +23,17 @@ const game = (t) =>
     cam: [app.scene.cam.x, app.scene.cam.y, app.scene.cam.z],
     x: scrollX + scrollY + (visualViewport.scale - 1),
   }));
+/** Waits until the view has stopped gliding, however slow the machine is. */
+const settled = async (t) => {
+  for (let i = 0, was = ''; i < 60; i++) {
+    const at = await t.ev(() => [app.scene.cam.x, app.scene.cam.y, app.scene.cam.z].map((v) => v.toFixed(2)).join());
+    if (at === was) return;
+    was = at;
+    await t.wait(90);
+  }
+};
 const line = async (t, wide = 60, end = 50) => {
+  await settled(t);
   const dx = wide * (await t.ev(() => app.scene.cam.z));
   const l = await t.ev(() => app.game.hill.s.lifts[0]),
     a = await t.at(...l.b),
@@ -32,7 +42,7 @@ const line = async (t, wide = 60, end = 50) => {
   for (let i = 1; i <= 16; i++)
     pts.push([
       a[0] + Math.sin((i / 16) * Math.PI) * dx,
-      a[1] + ((b[1] - a[1] + end) * i) / 16 + (t.width === 1366 ? 46 : 46),
+      Math.min(t.height - 6, a[1] + ((b[1] - a[1] + end) * i) / 16 + 46),
     ]);
   return pts;
 };
@@ -161,6 +171,7 @@ const PARTS = {
     g = await game(t);
     ok(g.runs === 0 && g.cash === cash, 'undo pays all of it back', `${g.cash} of ${cash}`);
     await t.tap('.tool >> nth=0');
+    await t.wait(600);
     await t.drag(await line(t));
     await t.wait(150);
     await t.tap('.buy');

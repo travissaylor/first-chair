@@ -15,6 +15,8 @@ export class Input {
   mode: 'none' | 'tool' | 'pan' | 'pinch' = 'none';
   private on = new Map<number, Finger>();
   private moved = false;
+  /** Which edges the finger has been clear of: right, left, bottom, top. */
+  private away = [false, false, false, false];
   private vx = 0;
   private vy = 0;
   private at = 0;
@@ -52,7 +54,6 @@ export class Input {
   }
   private down(e: PointerEvent): void {
     if (e.pointerType === 'mouse' && e.button === 2) return;
-    this.app.wake();
     try {
       this.el.setPointerCapture(e.pointerId);
     } catch {
@@ -66,6 +67,7 @@ export class Input {
       this.vx = this.vy = 0;
       this.at = e.timeStamp;
       this.mode = this.app.tool?.grab(e.clientX, e.clientY) ? 'tool' : 'pan';
+      this.away.fill(false);
       if (this.mode === 'tool') this.app.freshCard();
     } else if (this.on.size === 2) {
       if (this.mode === 'tool') this.app.tool?.drop();
@@ -146,17 +148,23 @@ export class Input {
     }
     if (e.timeStamp - this.at < 60) this.app.glide(this.vx * 1000, this.vy * 1000);
   }
-  /** Near the edge of the screen the view follows the finger, so a run can be longer than the screen. */
+  /**
+   * Near the edge of the screen the view follows the finger, so a run can be longer than the screen. An edge only
+   * pulls once the finger has been away from it, so starting close to one never moves anything.
+   */
   tick(dt: number): void {
     if (this.mode !== 'tool' || !this.moved) return;
     const f = [...this.on.values()][0];
     if (!f) return;
     const { w, h } = this.app.scene,
-      E = 74,
+      E = Math.min(74, h * 0.14),
       p = this.app.pads(),
-      over = (v: number, a: number, b: number) => (v < a + E ? (v - a - E) / E : v > b - E ? (v - b + E) / E : 0),
-      x = Math.max(-1.3, Math.min(1.3, over(f.x, 0, w))),
-      y = Math.max(-1.3, Math.min(1.3, over(f.y, p.t, h - p.b * 0.75)));
+      pull = (side: number, deep: number) => {
+        if (deep <= 0) this.away[side] = true;
+        return deep > 0 && this.away[side] ? Math.min(1.3, deep / E) : 0;
+      },
+      x = pull(0, f.x - w + E) - pull(1, E - f.x),
+      y = pull(2, f.y - (h - p.b * 0.75) + E) - pull(3, p.t + E - f.y);
     if (!x && !y) return;
     this.app.pan(-x * 330 * dt, -y * 330 * dt);
     this.app.tool?.drag(f.x, f.y);
